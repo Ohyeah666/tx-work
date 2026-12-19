@@ -1,0 +1,197 @@
+
+ all
+decisions 7521 valid 128709.0 pmax=0.86031 entropy=0.35817 zero_neighbor=0.064885 no_local=0.085095 baseline_error 0.0
+h7_ N 27375 states 2923 act=0.21269 state=0.38865 all|on=0.10229 same|on=0 chosen=0.22577 set_size=2.7094 mass=0.71641 uniform=0.6683 high=0.75006 change|on=0.083476
+h8_ N 52597 states 3634 act=0.40865 state=0.48318 all|on=0.67089 same|on=0.27655 chosen=0.41869 set_size=13.81 mass=0.84943 uniform=0.88718 high=0.87243 change|on=0.066593
+any_active 3871 both-off changes|active 0.08938258847842935 changed maps 105
+disable_h7 244 changed=0.032442 tv=0.034238 tv_active=0.066521 p90=0.040869
+disable_h8 242 changed=0.032177 tv=0.04756 tv_active=0.092404 p90=0.1417
+disable_both 346 changed=0.046005 tv=0.054188 tv_active=0.10528 p90=0.16505
+shuffle 279 changed=0.037096 tv=0.036031 tv_active=0.070005 p90=0.1041
+self 315 changed=0.041883 tv=0.052658 tv_active=0.10231 p90=0.1511
+early 520 changed=0.06914 tv=0.0073531 tv_active=0.014286 p90=0.021497
+repro 69 changed=0.0091743 tv=0.033521 tv_active=0.065128 p90=0.094579
+shuffle differs 3758 changes when differs 0.07424161788185205
+no_local 640 206 change_disable_both=0.32188 tv_disable_both=0.26086 pmax=0.75474 margin=0.64092
+has_local 6881 140 change_disable_both=0.020346 tv_disable_both=0.034966 pmax=0.87013 margin=0.76858
+post95 600 25 change_disable_both=0.041667 tv_disable_both=0.052875 pmax=0.88373 margin=0.79463
+pre95 6921 321 change_disable_both=0.046381 tv_disable_both=0.054302 pmax=0.85828 margin=0.75452
+margin<.2 697 120 change_disable_both=0.17217 tv_disable_both=0.072436 pmax=0.46207 margin=0.099688
+margin>=.2 6824 226 change_disable_both=0.033118 tv_disable_both=0.052324 pmax=0.90098 margin=0.82493
+changed 346 346 change_disable_both=1 tv_disable_both=0.57792 pmax=0.63742 margin=0.43939
+unchanged 7175 0 change_disable_both=0 tv_disable_both=0.028932 pmax=0.87106 margin=0.77307
+q systematic 1961 q_change=0.10913 q_critics_disagree=0.56808 q_actor_disagree=0.39623 q_delta_span=0.27843 median span 0.0
+changed q both prefer full, split, both prefer off 71 138 137
+gradient subset 945 valid 16062.0
+h7_ 3545 9808 active=0.22071 L1active=2.2099 L1inactive=13.207 L1share=0.14334 grad_on_per_row=0.00062338 grad_off_per_row=0.0010551 L1targets=1.3201 direction=0.27457 weighted_direction=0.30945
+h8_ 6672 92344 active=0.41539 L1active=3.2818 L1inactive=6.0781 L1share=0.35062 grad_on_per_row=0.00049188 grad_off_per_row=0.0006473 L1targets=2.6322 direction=0.17719 weighted_direction=0.18738
+H7 six, fraction, cut count, fraction 9677 0.9866435562805873 0 0.0
+H8 Jaccard 0.8747492166344986 50204.0
+forced N 105 done 103.0 D95 103
+forced distance 105 -49.332 -159.535 24.033 4.731 111.9 -4193.462 280.378 44 5 56
+forced d95 103 20.949 7.104 36.45 0.086 42.743 -121.967 457.453 34 17 52
+forced ret 105 0.671 -0.494 2.398 -0.125 1.824 -6.921 65.703 66 2 37
+critic q_pref_full prefer Full 67 n 103 match return 55 rho 0.109
+critic q1_pref_full prefer Full 67 n 103 match return 53 rho 0.124
+critic q2_pref_full prefer Full 64 n 103 match return 49 rho -0.035
+both critics same 54
+First-choice paired successes only
+forced N 103 done 103.0 D95 103
+forced distance 103 18.07 5.17 32.271 5.011 45.712 -111.9 280.378 42 5 56
+forced d95 103 20.949 7.104 36.45 0.086 42.743 -121.967 457.453 34 17 52
+forced ret 103 -0.385 -0.642 -0.154 -0.129 0.79 -6.921 2.448 66 2 35
+critic q_pref_full prefer Full 65 n 101 match return 53 rho 0.085
+critic q1_pref_full prefer Full 65 n 101 match return 51 rho 0.104
+critic q2_pref_full prefer Full 62 n 101 match return 47 rho -0.065
+both critics same 52
+
+ complex
+decisions 4041 valid 68413.0 pmax=0.86599 entropy=0.33304 zero_neighbor=0.056669 no_local=0.06632 baseline_error 0.0
+h7_ N 16492 states 1806 act=0.24107 state=0.44692 all|on=0.089147 same|on=0 chosen=0.24796 set_size=2.7419 mass=0.71451 uniform=0.66908 high=0.75449 change|on=0.042082
+h8_ N 31881 states 2199 act=0.46601 state=0.54417 all|on=0.68713 same|on=0.26012 chosen=0.4828 set_size=14.159 mass=0.82797 uniform=0.89068 high=0.85044 change|on=0.023647
+any_active 2338 both-off changes|active 0.04576561163387511 changed maps 62
+disable_h7 76 changed=0.018807 tv=0.021404 tv_active=0.036995 p90=0.038307
+disable_h8 52 changed=0.012868 tv=0.032623 tv_active=0.056386 p90=0.11081
+disable_both 107 changed=0.026479 tv=0.041992 tv_active=0.07258 p90=0.13194
+shuffle 166 changed=0.041079 tv=0.04142 tv_active=0.07159 p90=0.13114
+self 127 changed=0.031428 tv=0.041973 tv_active=0.072546 p90=0.12398
+early 302 changed=0.074734 tv=0.007778 tv_active=0.013444 p90=0.020699
+repro 46 changed=0.011383 tv=0.038877 tv_active=0.067194 p90=0.11219
+shuffle differs 2325 changes when differs 0.07139784946236559
+no_local 268 25 change_disable_both=0.093284 tv_disable_both=0.093441 pmax=0.84868 margin=0.74091
+has_local 3773 82 change_disable_both=0.021733 tv_disable_both=0.038338 pmax=0.86722 margin=0.76391
+post95 374 17 change_disable_both=0.045455 tv_disable_both=0.061168 pmax=0.8765 margin=0.78572
+pre95 3667 90 change_disable_both=0.024543 tv_disable_both=0.040037 pmax=0.86492 margin=0.76
+margin<.2 357 49 change_disable_both=0.13725 tv_disable_both=0.072436 pmax=0.47658 margin=0.096843
+margin>=.2 3684 58 change_disable_both=0.015744 tv_disable_both=0.039042 pmax=0.90373 margin=0.82688
+changed 107 107 change_disable_both=1 tv_disable_both=0.44427 pmax=0.61387 margin=0.33663
+unchanged 3934 0 change_disable_both=0 tv_disable_both=0.031051 pmax=0.87285 margin=0.77396
+q systematic 1052 q_change=0.12072 q_critics_disagree=0.56844 q_actor_disagree=0.38403 q_delta_span=0.24197 median span 0.12720680236816406
+changed q both prefer full, split, both prefer off 32 56 19
+gradient subset 506 valid 8547.0
+h7_ 2181 6072 active=0.25518 L1active=1.7157 L1inactive=6.5738 L1share=0.20698 grad_on_per_row=0.00078667 grad_off_per_row=0.0010326 L1targets=0.99429 direction=0.25395 weighted_direction=0.31449
+h8_ 4059 57188 active=0.4749 L1active=2.0201 L1inactive=3.1641 L1share=0.38966 grad_on_per_row=0.00049768 grad_off_per_row=0.00070501 L1targets=1.5936 direction=0.17783 weighted_direction=0.1895
+H7 six, fraction, cut count, fraction 5950 0.9799077733860343 0 0.0
+H8 Jaccard 0.8753011396601448 31074.0
+metric n mean lo hi median meanabs min max W T L
+full 100 done 100 reached95 100 distance=1613.7 d95=1446.5 steps=40.41 coverage=0.99939 revisit=0.44 zero_utility=2.74 ret=8.2787
+disable_h7 100 done 100 reached95 100 distance=1606.7 d95=1434.4 steps=40.29 coverage=0.99924 revisit=0.39 zero_utility=2.82 ret=8.3317
+distance 100 6.952 -3.363 18.109 0.0 26.221 -182.88 252.574 17 52 31
+d95 100 12.137 0.664 25.877 0.0 26.529 -117.197 457.453 17 56 27
+tail, return diff -5.184568237068318 -0.05302919646435008
+diverged 49 conditional 49 14.188 -6.689 36.217 8.176 53.512 -182.88 252.574 17 1 31
+disable_h8 100 done 100 reached95 100 distance=1608.5 d95=1443 steps=40.51 coverage=0.9993 revisit=0.43 zero_utility=2.74 ret=8.4396
+distance 100 5.188 -3.285 14.536 0.0 17.473 -168.982 280.378 15 67 18
+d95 100 3.585 -4.165 11.702 0.0 15.955 -130.332 207.087 14 70 16
+tail, return diff 1.6027490815503744 -0.16085721715725898
+diverged 34 conditional 34 15.258 -9.594 41.609 3.739 51.391 -168.982 280.378 15 1 18
+disable_both 100 done 100 reached95 100 distance=1602.8 d95=1433.8 steps=40.35 coverage=0.99922 revisit=0.38 zero_utility=2.72 ret=8.4905
+distance 100 10.83 0.229 22.228 0.0 29.025 -168.982 252.574 21 41 38
+d95 100 12.75 1.022 26.841 0.0 27.357 -92.491 457.453 23 49 28
+tail, return diff -1.9201926147271866 -0.21182139739128217
+diverged 62 conditional 62 17.468 0.691 35.089 7.16 46.814 -168.982 252.574 21 3 38
+repro 100 done 100 reached95 100 distance=1595.9 d95=1425 steps=41.49 coverage=0.99936 revisit=0.19 zero_utility=3.4 ret=9.0429
+distance 100 17.807 -16.701 52.412 23.395 142.904 -450.345 510.545 48 0 52
+d95 100 21.577 -16.644 59.247 39.858 153.539 -719.868 492.048 41 0 59
+tail, return diff -3.7703385827329203 -0.7642332022083707
+Spearman h7_active dist / delta 0.168 0.013
+Spearman h8_active dist / delta 0.257 0.055
+Spearman change_disable_both dist / delta 0.005 0.241
+img_92.png extreme -168.98164004503224
+img_64.png extreme 252.57445609384672
+forced N 62 done 62.0 D95 62
+forced distance 62 20.009 2.599 39.16 7.248 47.124 -111.9 280.378 21 3 38
+forced d95 62 23.991 5.965 45.318 3.865 41.668 -100.169 457.453 17 11 34
+forced ret 62 -0.397 -0.752 -0.078 -0.166 0.86 -6.921 2.448 43 1 18
+critic q_pref_full prefer Full 39 n 61 match return 34 rho 0.091
+critic q1_pref_full prefer Full 40 n 61 match return 33 rho 0.195
+critic q2_pref_full prefer Full 33 n 61 match return 27 rho -0.101
+both critics same 31
+First-choice paired successes only
+forced N 62 done 62.0 D95 62
+forced distance 62 20.009 2.599 39.16 7.248 47.124 -111.9 280.378 21 3 38
+forced d95 62 23.991 5.965 45.318 3.865 41.668 -100.169 457.453 17 11 34
+forced ret 62 -0.397 -0.752 -0.078 -0.166 0.86 -6.921 2.448 43 1 18
+critic q_pref_full prefer Full 39 n 61 match return 34 rho 0.091
+critic q1_pref_full prefer Full 40 n 61 match return 33 rho 0.195
+critic q2_pref_full prefer Full 33 n 61 match return 27 rho -0.101
+both critics same 31
+
+ test
+decisions 3480 valid 60296.0 pmax=0.85371 entropy=0.38735 zero_neighbor=0.074425 no_local=0.1069 baseline_error 0.0
+h7_ N 10883 states 1117 act=0.18049 state=0.32098 all|on=0.12355 same|on=0 chosen=0.2 set_size=2.6601 mass=0.71929 uniform=0.6671 high=0.74336 change|on=0.1504
+h8_ N 20716 states 1435 act=0.34357 state=0.41236 all|on=0.64599 same|on=0.30174 chosen=0.34425 set_size=13.273 mass=0.88246 uniform=0.88179 high=0.90626 change|on=0.1324
+any_active 1533 both-off changes|active 0.15590345727332028 changed maps 43
+disable_h7 168 changed=0.048276 tv=0.049141 tv_active=0.11155 p90=0.045988
+disable_h8 190 changed=0.054598 tv=0.064904 tv_active=0.14734 p90=0.21246
+disable_both 239 changed=0.068678 tv=0.06835 tv_active=0.15516 p90=0.21581
+shuffle 113 changed=0.032471 tv=0.029774 tv_active=0.067589 p90=0.079466
+self 188 changed=0.054023 tv=0.065065 tv_active=0.1477 p90=0.18341
+early 218 changed=0.062644 tv=0.0068595 tv_active=0.015572 p90=0.022182
+repro 23 changed=0.0066092 tv=0.027302 tv_active=0.061977 p90=0.066891
+shuffle differs 1433 changes when differs 0.07885554780181438
+no_local 372 181 change_disable_both=0.48656 tv_disable_both=0.38147 pmax=0.68706 margin=0.56888
+has_local 3108 58 change_disable_both=0.018662 tv_disable_both=0.030872 pmax=0.87366 margin=0.77426
+post95 226 8 change_disable_both=0.035398 tv_disable_both=0.039151 pmax=0.89569 margin=0.80939
+pre95 3254 231 change_disable_both=0.07099 tv_disable_both=0.070378 pmax=0.8508 margin=0.74834
+margin<.2 340 71 change_disable_both=0.20882 tv_disable_both=0.072436 pmax=0.44684 margin=0.10268
+margin>=.2 3140 168 change_disable_both=0.053503 tv_disable_both=0.067907 pmax=0.89777 margin=0.82265
+changed 239 239 change_disable_both=1 tv_disable_both=0.63776 pmax=0.64796 margin=0.48539
+unchanged 3241 0 change_disable_both=0 tv_disable_both=0.02636 pmax=0.86888 margin=0.77199
+q systematic 909 q_change=0.09571 q_critics_disagree=0.56766 q_actor_disagree=0.41034 q_delta_span=0.32063 median span 0.0
+changed q both prefer full, split, both prefer off 39 82 118
+gradient subset 439 valid 7515.0
+h7_ 1364 3736 active=0.1815 L1active=0.49417 L1inactive=6.6334 L1share=0.069332 grad_on_per_row=0.00036229 grad_off_per_row=0.0010784 L1targets=0.32583 direction=0.30808 weighted_direction=0.30173
+h8_ 2613 35156 active=0.3477 L1active=1.2618 L1inactive=2.914 L1share=0.30216 grad_on_per_row=0.00048287 grad_off_per_row=0.00059446 L1targets=1.0387 direction=0.17613 weighted_direction=0.18436
+H7 six, fraction, cut count, fraction 3727 0.9975910064239829 0 0.0
+H8 Jaccard 0.8738526951447477 19130.0
+metric n mean lo hi median meanabs min max W T L
+full 100 done 98 reached95 98 distance=1259.6 d95=1121.9 steps=34.8 coverage=0.99305 revisit=2.16 zero_utility=3.77 ret=11.594
+disable_h7 100 done 99 reached95 99 distance=1246.2 d95=1127.2 steps=33.99 coverage=0.99744 revisit=1.13 zero_utility=2.71 ret=12.096
+distance 100 13.346 -7.152 46.135 0.0 29.893 -275.894 1379.94 17 66 17
+d95 98 -0.323 -9.564 8.685 0.0 14.996 -275.894 222.499 16 69 13
+tail, return diff -0.13891257876020416 -0.5017381929801775
+diverged 35 conditional 35 38.133 -20.707 131.088 0.0 85.407 -275.894 1379.94 17 1 17
+disable_h8 100 done 99 reached95 99 distance=1248 d95=1131.3 steps=34.07 coverage=0.99746 revisit=1.13 zero_utility=2.83 ret=12.048
+distance 100 11.573 -3.961 37.823 0.0 22.273 -85.16 1112.134 12 79 9
+d95 98 -1.742 -9.151 6.007 0.0 13.449 -148.57 182.192 13 79 6
+tail, return diff 0.536054205253547 -0.454026577251396
+diverged 23 conditional 23 50.317 -18.603 160.523 -3.584 96.84 -85.16 1112.134 12 2 9
+disable_both 100 done 99 reached95 99 distance=1245 d95=1123.3 steps=33.99 coverage=0.9975 revisit=1.12 zero_utility=2.72 ret=12.113
+distance 100 14.524 -7.542 47.596 0.0 38.399 -252.748 1345.841 20 58 22
+d95 98 3.88 -7.203 14.665 0.0 23.29 -252.748 222.499 17 62 19
+tail, return diff -4.459034066553209 -0.5191409767102384
+diverged 43 conditional 43 33.777 -16.94 109.687 5.011 89.301 -252.748 1345.841 20 1 22
+repro 100 done 100 reached95 100 distance=1211.9 d95=1083 steps=34.01 coverage=0.99892 revisit=0.14 zero_utility=2.4 ret=13.512
+distance 100 47.647 -7.93 118.281 5.005 155.685 -458.308 2420.755 46 0 54
+d95 98 44.256 16.139 71.418 51.7 107.994 -407.913 416.264 30 0 68
+tail, return diff -36.52278633909586 -1.917488558918775
+Spearman h7_active dist / delta 0.572 -0.102
+Spearman h8_active dist / delta 0.632 -0.011
+Spearman change_disable_both dist / delta 0.353 0.034
+img_9916.png extreme -252.74819231189895
+img_9920.png extreme 1345.8408442049672
+forced N 43 done 41.0 D95 41
+forced distance 43 -149.313 -409.714 23.268 -7.325 205.297 -4193.462 196.17 23 2 18
+forced d95 41 16.349 -3.298 38.277 0.0 44.369 -121.967 222.499 17 6 18
+forced ret 43 2.212 -0.503 6.297 -0.02 3.215 -3.701 65.703 23 1 19
+critic q_pref_full prefer Full 28 n 42 match return 21 rho 0.138
+critic q1_pref_full prefer Full 27 n 42 match return 20 rho 0.01
+critic q2_pref_full prefer Full 31 n 42 match return 22 rho 0.096
+both critics same 23
+First-choice paired successes only
+forced N 41 done 41.0 D95 41
+forced distance 41 15.138 -2.882 35.345 -4.542 43.577 -60.503 196.17 21 2 18
+forced d95 41 16.349 -3.298 38.277 0.0 44.369 -121.967 222.499 17 6 18
+forced ret 41 -0.368 -0.699 -0.078 -0.078 0.684 -3.701 1.074 23 1 17
+critic q_pref_full prefer Full 26 n 40 match return 19 rho 0.084
+critic q1_pref_full prefer Full 25 n 40 match return 18 rho -0.052
+critic q2_pref_full prefer Full 29 n 40 match return 20 rho 0.04
+both critics same 21
+h7_6 434 full_own=2.1292 full_direct=1.6745 full_total=1.5858 local_own=5.859e-05 local_direct=5.5886e-05 local_total=0.084574 repro_own=4.8743e-06 repro_direct=8.8368e-06 repro_total=0.041259
+other6 464 full_own=0.57823 full_direct=0.42186 full_total=0.46159 local_own=0.0004066 local_direct=0.00036335 local_total=0.083091 repro_own=6.296e-05 repro_direct=9.86e-05 repro_total=0.049648
+h8 803 full_own=0.80776 full_direct=0.31137 full_total=0.34966 local_own=0 local_direct=0 local_total=0.13643 repro_own=0 repro_direct=0 repro_total=0.06272
+shared8 390 full_own=0.71709 full_direct=0.29291 full_total=0.33664 local_own=0 local_direct=0 local_total=0.1332 repro_own=0 repro_direct=0 repro_total=0.065021
+paired, H7 six vs other6 local_own 364 6.1509637e-05 0.00045495176 0.9285714285714286
+paired, H7 six vs other6 repro_own 364 4.84249585e-06 6.2959765e-05 0.8214285714285714
+paired, H7 six vs other6 full_own 364 1.9601293 0.78260542 0.24725274725274726

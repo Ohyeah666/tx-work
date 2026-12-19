@@ -6,6 +6,7 @@ import ray
 import os
 import numpy as np
 import random
+from collections import Counter
 from datetime import datetime
 
 try:
@@ -14,6 +15,8 @@ except ImportError:
     wandb = None
 
 from model import PolicyNet, QNet
+from observation import STATE_FIELDS, NEXT_STATE_FIELDS, REPLAY_FIELDS
+from topology import activation_ratios, topology_metrics
 from runner import RLRunner
 from parameter import *
 
@@ -72,14 +75,18 @@ def init_wandb(run_name):
     )
 
 
-def writeToTensorBoard(writer, tensorboardData, curr_episode, wandb_run=None):
+def writeToTensorBoard(writer, tensorboardData, curr_episode, wandb_run=None, topology_stats=None):
     # each row in tensorboardData represents an episode
     # each column is a specific metric
 
-    tensorboardData = np.array(tensorboardData)
-    tensorboardData = list(np.nanmean(tensorboardData, axis=0))
-    metric_values = [float(value) for value in tensorboardData]
-    metrics = dict(zip(TENSORBOARD_METRIC_TAGS, metric_values))
+    metrics = {}
+    if len(tensorboardData):
+        metric_values = np.nanmean(tensorboardData, axis=0)
+        metrics.update(zip(TENSORBOARD_METRIC_TAGS, map(float, metric_values)))
+    if topology_stats:
+        metrics.update({f'Attention/{k}': v for k, v in activation_ratios(topology_stats).items()})
+        if TOPOLOGY_DEBUG:
+            metrics.update(topology_metrics(topology_stats))
 
     for tag, value in metrics.items():
         writer.add_scalar(tag=tag, scalar_value=value, global_step=curr_episode)
@@ -160,6 +167,8 @@ def main():
 
     # load model and optimizer trained before
     if LOAD_MODEL:
+        if not LOAD_MODEL_PATH:
+            raise ValueError('Set LOAD_MODEL_PATH before enabling LOAD_MODEL.')
         print('Loading Model...')
         # 加载的模型参数路径
         checkpoint = torch.load(LOAD_MODEL_PATH, map_location=device)
@@ -222,15 +231,14 @@ def main():
     
     # initialize metric collector
     metric_name = ['travel_dist', 'success_rate', 'explored_rate']
+    topology_stats = Counter()
     training_data = []
     perf_metrics = {}
     for n in metric_name:
         perf_metrics[n] = []
 
     # initialize training replay buffer
-    experience_buffer = []
-    for i in range(15):
-        experience_buffer.append([])
+    experience_buffer = [[] for _ in range(REPLAY_FIELDS)]
     
     # collect data from worker and do training
     try:
@@ -243,6 +251,7 @@ def main():
             # save experience and metric
             for job in done_jobs:
                 job_results, metrics, info = job
+                topology_stats.update(metrics['topology'])
                 for i in range(len(experience_buffer)):
                     experience_buffer[i] += job_results[i]
                 for n in metric_name:
@@ -272,30 +281,20 @@ def main():
                     for i in range(len(experience_buffer)):
                         rollouts.append([experience_buffer[i][index] for index in sample_indices])
 
-                    # stack batch data to tensors
-                    node_inputs_batch = torch.stack(rollouts[0]).to(device)
-                    edge_inputs_batch = torch.stack(rollouts[1]).to(device)
-                    current_inputs_batch = torch.stack(rollouts[2]).to(device)
-                    node_padding_mask_batch = torch.stack(rollouts[3]).to(device)
-                    edge_padding_mask_batch = torch.stack(rollouts[4]).to(device)
-                    edge_mask_batch = torch.stack(rollouts[5]).to(device)
-                    action_batch = torch.stack(rollouts[6]).to(device)
-                    reward_batch = torch.stack(rollouts[7]).to(device)
-                    done_batch = torch.stack(rollouts[8]).to(device)
-                    next_node_inputs_batch = torch.stack(rollouts[9]).to(device)
-                    next_edge_inputs_batch = torch.stack(rollouts[10]).to(device)
-                    next_current_inputs_batch = torch.stack(rollouts[11]).to(device)
-                    next_node_padding_mask_batch = torch.stack(rollouts[12]).to(device)
-                    next_edge_padding_mask_batch = torch.stack(rollouts[13]).to(device)
-                    next_edge_mask_batch = torch.stack(rollouts[14]).to(device)
+                    # Reuse the two independent state snapshots across all SAC forwards.
+                    batch = [torch.stack(field).to(device) if field[0] is not None else None
+                             for field in rollouts]
+                    state = tuple(batch[i] for i in STATE_FIELDS)
+                    action_batch, reward_batch, done_batch = batch[6:9]
+                    next_state = tuple(batch[i] for i in NEXT_STATE_FIELDS)
 
                     # SAC
                     with torch.no_grad():
-                        q_values1, _ = dp_q_net1(node_inputs_batch, edge_inputs_batch, current_inputs_batch, node_padding_mask_batch, edge_padding_mask_batch, edge_mask_batch)
-                        q_values2, _ = dp_q_net2(node_inputs_batch, edge_inputs_batch, current_inputs_batch, node_padding_mask_batch, edge_padding_mask_batch, edge_mask_batch)
+                        q_values1, _ = dp_q_net1(*state)
+                        q_values2, _ = dp_q_net2(*state)
                         q_values = torch.min(q_values1, q_values2)
 
-                    logp = dp_policy(node_inputs_batch, edge_inputs_batch, current_inputs_batch, node_padding_mask_batch, edge_padding_mask_batch, edge_mask_batch)
+                    logp = dp_policy(*state)
                     policy_loss = torch.sum((logp.exp().unsqueeze(2) * (log_alpha.exp().detach() * logp.unsqueeze(2) - q_values.detach())), dim=1).mean()
 
                     global_policy_optimizer.zero_grad()
@@ -304,15 +303,15 @@ def main():
                     global_policy_optimizer.step()
                     
                     with torch.no_grad():
-                        next_logp = dp_policy(next_node_inputs_batch, next_edge_inputs_batch, next_current_inputs_batch, next_node_padding_mask_batch, next_edge_padding_mask_batch, next_edge_mask_batch)
-                        next_q_values1, _ = dp_target_q_net1(next_node_inputs_batch, next_edge_inputs_batch, next_current_inputs_batch, next_node_padding_mask_batch, next_edge_padding_mask_batch, next_edge_mask_batch)
-                        next_q_values2, _ = dp_target_q_net2(next_node_inputs_batch, next_edge_inputs_batch, next_current_inputs_batch, next_node_padding_mask_batch, next_edge_padding_mask_batch, next_edge_mask_batch)
+                        next_logp = dp_policy(*next_state)
+                        next_q_values1, _ = dp_target_q_net1(*next_state)
+                        next_q_values2, _ = dp_target_q_net2(*next_state)
                         next_q_values = torch.min(next_q_values1, next_q_values2)
                         value_prime_batch = torch.sum(next_logp.unsqueeze(2).exp() * (next_q_values - log_alpha.exp() * next_logp.unsqueeze(2)), dim=1).unsqueeze(1)
                         target_q_batch = reward_batch + GAMMA * (1 - done_batch) * value_prime_batch
                     
                     mse_loss = nn.MSELoss()
-                    q_values1, _ = dp_q_net1(node_inputs_batch, edge_inputs_batch, current_inputs_batch, node_padding_mask_batch, edge_padding_mask_batch, edge_mask_batch)
+                    q_values1, _ = dp_q_net1(*state)
                     q1 = torch.gather(q_values1, 1, action_batch)
                     q1_loss = mse_loss(q1, target_q_batch.detach()).mean()
 
@@ -321,7 +320,7 @@ def main():
                     q_grad_norm = torch.nn.utils.clip_grad_norm_(global_q_net1.parameters(), max_norm=20000, norm_type=2)
                     global_q_net1_optimizer.step()
                     
-                    q_values2, _ = dp_q_net2(node_inputs_batch, edge_inputs_batch, current_inputs_batch, node_padding_mask_batch, edge_padding_mask_batch, edge_mask_batch)
+                    q_values2, _ = dp_q_net2(*state)
                     q2 = torch.gather(q_values2, 1, action_batch)
                     q2_loss = mse_loss(q2, target_q_batch.detach()).mean()
 
@@ -353,12 +352,14 @@ def main():
                         entropy.mean().item(), policy_grad_norm.item(), q_grad_norm.item(), log_alpha.item(), alpha_loss.item(), *perf_data]
                 training_data.append(data)
 
-            # write record to tensorboard
-            if len(training_data) >= SUMMARY_WINDOW:
+            # Once all jobs have launched, curr_episode stops increasing. Flush
+            # the remaining counts together to avoid repeating the final W&B step.
+            if not job_list or (len(training_data) >= SUMMARY_WINDOW and curr_episode < TOTAL_TRAIN_EPISODE):
                 elapsed_time = datetime.now() - training_start_time
                 elapsed_str = str(elapsed_time).split('.')[0]
                 print(f"[Episode {curr_episode}] Elapsed training time: {elapsed_str}")
-                writeToTensorBoard(writer, training_data, curr_episode, wandb_run)
+                writeToTensorBoard(writer, training_data, curr_episode, wandb_run, topology_stats)
+                topology_stats.clear()
                 training_data = []
                 perf_metrics = {}
                 for n in metric_name:

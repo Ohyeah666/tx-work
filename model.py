@@ -2,6 +2,9 @@ import torch
 import torch.nn as nn
 import math
 
+from parameter import USE_BOTTLENECK, USE_LONG_RANGE
+from topology import BOTTLENECK, LONG_RANGE, build_topology
+
 
 # a pointer network layer for policy output
 class SingleHeadAttention(nn.Module):
@@ -71,7 +74,7 @@ class MultiHeadAttention(nn.Module):
             stdv = 1. / math.sqrt(param.size(-1))
             param.data.uniform_(-stdv, stdv)
 
-    def forward(self, q, k=None, v=None, key_padding_mask=None, attn_mask=None):
+    def forward(self, q, k=None, v=None, key_padding_mask=None, attn_mask=None, special_masks=None):
         if k is None:
             k = q
         if v is None:
@@ -94,24 +97,16 @@ class MultiHeadAttention(nn.Module):
 
         U = self.norm_factor * torch.matmul(Q, K.transpose(2, 3))  # n_heads*batch_size*n_query*targets_size
 
-        if attn_mask is not None:
-            attn_mask = attn_mask.view(1, n_batch, n_query, n_key).expand_as(U)
-
-        if key_padding_mask is not None:
-            key_padding_mask = key_padding_mask.repeat(1, n_query, 1)
-            key_padding_mask = key_padding_mask.view(1, n_batch, n_query, n_key).expand_as(U)  # copy for n_heads times
-
-        if attn_mask is not None and key_padding_mask is not None:
-            mask = (attn_mask + key_padding_mask)
+        # Broadcast the shared mask instead of materializing it once per head.
+        # Special masks replace the local constraint on heads 7 and 8.
+        if special_masks is not None:
+            U[:-2].masked_fill_(attn_mask, -1e8)
+            U[-2].masked_fill_(special_masks[0], -1e8)
+            U[-1].masked_fill_(special_masks[1], -1e8)
         elif attn_mask is not None:
-            mask = attn_mask
-        elif key_padding_mask is not None:
-            mask = key_padding_mask
-        else:
-            mask = None
-
-        if mask is not None:
-            U = U.masked_fill(mask > 0, -1e8)
+            U.masked_fill_(attn_mask.bool(), -1e8)
+        if key_padding_mask is not None:
+            U.masked_fill_(key_padding_mask > 0, -1e8)
 
         attention = torch.softmax(U, dim=-1)  # n_heads*batch_size*n_query*targets_size
 
@@ -146,10 +141,11 @@ class EncoderLayer(nn.Module):
                                          nn.Linear(512, embedding_dim))
         self.normalization2 = Normalization(embedding_dim)
 
-    def forward(self, src, key_padding_mask=None, attn_mask=None):
+    def forward(self, src, key_padding_mask=None, attn_mask=None, special_masks=None):
         h0 = src
         h = self.normalization1(src)
-        h, _ = self.multiHeadAttention(q=h, key_padding_mask=key_padding_mask, attn_mask=attn_mask)
+        h, _ = self.multiHeadAttention(q=h, key_padding_mask=key_padding_mask, attn_mask=attn_mask,
+                                       special_masks=special_masks)
         h = h + h0
         h1 = h
         h = self.normalization2(h)
@@ -186,9 +182,12 @@ class Encoder(nn.Module):
         super(Encoder, self).__init__()
         self.layers = nn.ModuleList(EncoderLayer(embedding_dim, n_head) for i in range(n_layer))
 
-    def forward(self, src, key_padding_mask=None, attn_mask=None):
-        for layer in self.layers:
-            src = layer(src, key_padding_mask=key_padding_mask, attn_mask=attn_mask)
+    def forward(self, src, key_padding_mask=None, attn_mask=None, special_masks=None):
+        if attn_mask is not None:
+            attn_mask = attn_mask.bool()
+        for i, layer in enumerate(self.layers):
+            src = layer(src, key_padding_mask=key_padding_mask, attn_mask=attn_mask,
+                        special_masks=special_masks if i == len(self.layers) - 1 else None)
         return src
 
 
@@ -203,21 +202,62 @@ class Decoder(nn.Module):
         return tgt, w
 
 
-class PolicyNet(nn.Module):
-    def __init__(self, input_dim, embedding_dim):
-        super(PolicyNet, self).__init__()
+def _action_mask(edge_inputs, current_index, edge_padding_mask):
+    # Do not mutate an observation shared by the policy and both critics.
+    mask = edge_inputs == current_index
+    if edge_padding_mask is not None:
+        mask |= edge_padding_mask > 0
+    mask[:, :, 0] = True
+    return mask
+
+
+def _head_mask(local, targets, edge_inputs, current_index):
+    """Replace only nonempty candidate rows with {candidate} plus its selected targets."""
+    active = targets.any(dim=-1, keepdim=True)
+    # Redirect inactive slots to the unchanged current row. This avoids padded
+    # slots overwriting a candidate and avoids a GPU sync to enumerate active rows.
+    queries = torch.where(active, edge_inputs.transpose(1, 2), current_index)
+    targets.scatter_(2, queries, True)
+    current_row = local.gather(1, current_index.expand(-1, -1, local.size(2)))
+    rows = torch.where(active, ~targets, current_row)
+    return local.scatter(1, queries.expand_as(rows), rows)
+
+
+class GraphNetwork(nn.Module):
+    """Shared encoding rules. Each policy/critic still owns all of its weights."""
+    def __init__(self, bottleneck, long_range):
+        super().__init__()
+        self.bottleneck = bottleneck
+        self.long_range = long_range
+
+    def encode_graph(self, node_inputs, node_padding_mask, edge_mask, edge_inputs=None,
+                     current_index=None, edge_padding_mask=None, topology=None, *, attention_heads=None):
+        # A diagnostic override applies to this call only, leaving the trained model intact.
+        bottleneck, long_range = attention_heads if attention_heads is not None else (self.bottleneck, self.long_range)
+        special_masks = None
+        if (bottleneck or long_range) and edge_inputs is not None and edge_mask is not None:
+            if topology is None:  # direct calls with the original six observation tensors
+                topology = build_topology(node_inputs, edge_inputs, current_index, node_padding_mask,
+                                          edge_padding_mask, edge_mask, bottleneck=bottleneck,
+                                          long_range=long_range)
+            local = edge_mask.bool()
+            special_masks = (
+                _head_mask(local, topology == BOTTLENECK, edge_inputs, current_index) if bottleneck else local,
+                _head_mask(local, topology == LONG_RANGE, edge_inputs, current_index) if long_range else local,
+            )
+        return self.encoder(self.initial_embedding(node_inputs), key_padding_mask=node_padding_mask,
+                            attn_mask=edge_mask, special_masks=special_masks)
+
+
+class PolicyNet(GraphNetwork):
+    def __init__(self, input_dim, embedding_dim, *, bottleneck=USE_BOTTLENECK, long_range=USE_LONG_RANGE):
+        super().__init__(bottleneck, long_range)
         self.initial_embedding = nn.Linear(input_dim, embedding_dim) # layer for non-end position
         self.current_embedding = nn.Linear(embedding_dim * 2, embedding_dim)
 
         self.encoder = Encoder(embedding_dim=embedding_dim, n_head=8, n_layer=6)
         self.decoder = Decoder(embedding_dim=embedding_dim, n_head=8, n_layer=1)
         self.pointer = SingleHeadAttention(embedding_dim)
-
-    def encode_graph(self, node_inputs, node_padding_mask, edge_mask):
-        node_feature = self.initial_embedding(node_inputs)
-        enhanced_node_feature = self.encoder(src=node_feature, key_padding_mask=node_padding_mask, attn_mask=edge_mask)
-
-        return enhanced_node_feature
 
     def output_policy(self, enhanced_node_feature, edge_inputs, current_index, edge_padding_mask, node_padding_mask):
         current_edge = edge_inputs.permute(0, 2, 1)
@@ -227,14 +267,7 @@ class PolicyNet(nn.Module):
 
         current_node_feature = torch.gather(enhanced_node_feature, 1, current_index.repeat(1, 1, embedding_dim))
 
-        if edge_padding_mask is not None:
-            current_mask = edge_padding_mask
-            # print(current_mask)
-        else:
-            current_mask = None
-
-        current_mask[:,:,0] = 1 # don't stay at current position
-        #assert 0 in current_mask
+        current_mask = _action_mask(edge_inputs, current_index, edge_padding_mask)
 
         enhanced_current_node_feature, _ = self.decoder(current_node_feature, enhanced_node_feature, node_padding_mask)
         enhanced_current_node_feature = self.current_embedding(torch.cat((enhanced_current_node_feature, current_node_feature), dim=-1))
@@ -243,15 +276,17 @@ class PolicyNet(nn.Module):
 
         return logp
 
-    def forward(self, node_inputs, edge_inputs, current_index, node_padding_mask=None, edge_padding_mask=None, edge_mask=None):
-        enhanced_node_feature = self.encode_graph(node_inputs, node_padding_mask, edge_mask)
+    def forward(self, node_inputs, edge_inputs, current_index, node_padding_mask=None, edge_padding_mask=None,
+                edge_mask=None, topology=None, *, attention_heads=None):
+        enhanced_node_feature = self.encode_graph(node_inputs, node_padding_mask, edge_mask, edge_inputs,
+                                                  current_index, edge_padding_mask, topology, attention_heads=attention_heads)
         logp = self.output_policy(enhanced_node_feature, edge_inputs, current_index, edge_padding_mask, node_padding_mask)
         return logp
 
 
-class QNet(nn.Module):
-    def __init__(self, input_dim, embedding_dim):
-        super(QNet, self).__init__()
+class QNet(GraphNetwork):
+    def __init__(self, input_dim, embedding_dim, *, bottleneck=USE_BOTTLENECK, long_range=USE_LONG_RANGE):
+        super().__init__(bottleneck, long_range)
         self.initial_embedding = nn.Linear(input_dim, embedding_dim) # layer for non-end position
         self.action_embedding = nn.Linear(embedding_dim*3, embedding_dim)
 
@@ -259,12 +294,6 @@ class QNet(nn.Module):
         self.decoder = Decoder(embedding_dim=embedding_dim, n_head=8, n_layer=1)
 
         self.q_values_layer = nn.Linear(embedding_dim, 1)
-
-    def encode_graph(self, node_inputs, node_padding_mask, edge_mask):
-        embedding_feature = self.initial_embedding(node_inputs)
-        embedding_feature = self.encoder(src=embedding_feature, key_padding_mask=node_padding_mask, attn_mask=edge_mask)
-
-        return embedding_feature
 
     def output_q_values(self, enhanced_node_feature, edge_inputs, current_index, edge_padding_mask, node_padding_mask):
         k_size = edge_inputs.size()[2]
@@ -281,12 +310,7 @@ class QNet(nn.Module):
         action_features = self.action_embedding(action_features)
         q_values = self.q_values_layer(action_features)
 
-        if edge_padding_mask is not None:
-            current_mask = edge_padding_mask
-        else:
-            current_mask = None
-        current_mask[:, :, 0] = 1  # don't stay at current position
-        #assert 0 in current_mask
+        current_mask = _action_mask(edge_inputs, current_index, edge_padding_mask)
         current_mask = current_mask.permute(0, 2, 1)
         zero = torch.zeros_like(q_values).to(q_values.device)
         q_values = torch.where(current_mask == 1, zero, q_values)
@@ -294,8 +318,9 @@ class QNet(nn.Module):
         return q_values, attention_weights
 
     def forward(self, node_inputs, edge_inputs, current_index, node_padding_mask=None, edge_padding_mask=None,
-                edge_mask=None):
-        enhanced_node_feature = self.encode_graph(node_inputs, node_padding_mask, edge_mask)
+                edge_mask=None, topology=None):
+        enhanced_node_feature = self.encode_graph(node_inputs, node_padding_mask, edge_mask, edge_inputs,
+                                                  current_index, edge_padding_mask, topology)
         q_values, attention_weights = self.output_q_values(enhanced_node_feature, edge_inputs, current_index, edge_padding_mask, node_padding_mask)
         return q_values, attention_weights
 

@@ -1,10 +1,13 @@
 import ray
-import numpy as np
 import os
 import torch
 from datetime import datetime
+from collections import Counter
+from pathlib import Path
 
+from evaluation import ABLATIONS, write_evaluation
 from model import PolicyNet
+from topology import topology_metrics
 from test_worker import TestWorker
 from test_parameter import *
 
@@ -56,6 +59,16 @@ def finalize_test_gifs_dir(test_run_dir, test_start_time):
     return target_dir
 
 
+def evaluation_checkpoint():
+    if TEST_CHECKPOINT:
+        return Path(TEST_CHECKPOINT)
+    pattern = f'run_*__elapsed_*/checkpoint_episode_{TOTAL_TRAIN_EPISODE}.pth'
+    completed = [p for p in Path(model_path).glob(pattern) if '__elapsed_running' not in p.parent.name]
+    if not completed:
+        raise FileNotFoundError(f'No completed run in {model_path}. Set TEST_CHECKPOINT in test_parameter.py.')
+    return max(completed)
+
+
 def run_test():
     if not os.path.exists(trajectory_path):
         os.makedirs(trajectory_path)
@@ -69,18 +82,19 @@ def run_test():
     device = torch.device('cuda') if USE_GPU else torch.device('cpu')
     global_network = PolicyNet(INPUT_DIM, EMBEDDING_DIM).to(device)
 
-    if device == 'cuda':
-        checkpoint = torch.load(f'{model_path}/checkpoint.pth')
-    else:
-        checkpoint = torch.load(f'{model_path}/checkpoint_episode_17600.pth', map_location = torch.device('cpu'))
-
+    path = evaluation_checkpoint()
+    print(f'Evaluating {FOLDER_NAME} with {path}')
+    if ACTION_CHANGE_DIAGNOSTICS:
+        print('Action diagnostics enabled. Full controls the robot at every step.')
+    checkpoint = torch.load(path, map_location=device)
     global_network.load_state_dict(checkpoint['policy_model'])
 
-    meta_agents = [Runner.remote(i, TEST_SET_NAME, test_gifs_path) for i in range(NUM_META_AGENT)]
+    meta_agents = [Runner.remote(i, TEST_SET_NAME, test_gifs_path) for i in range(min(NUM_META_AGENT, NUM_TEST))]
     weights = global_network.state_dict()
     curr_test = 0
 
-    dist_history = []
+    episodes = []
+    topology_stats = Counter()
 
     job_list = []
     for i, meta_agent in enumerate(meta_agents):
@@ -88,20 +102,39 @@ def run_test():
         curr_test += 1
 
     try:
-        while len(dist_history) < curr_test:
+        while len(episodes) < curr_test:
             done_id, job_list = ray.wait(job_list)
             done_jobs = ray.get(done_id)
 
             for job in done_jobs:
                 metrics, info = job
-                dist_history.append(metrics['travel_dist'])
+                episodes.append({'episode': info['episode_number'], **metrics})
+                if TOPOLOGY_DEBUG:
+                    topology_stats.update(metrics['topology'])
             if curr_test < NUM_TEST:
                 job_list.append(meta_agents[info['id']].job.remote(weights, curr_test))
                 curr_test += 1
 
-        print('|#Total test:', NUM_TEST)
-        print('|#Average length:', np.array(dist_history).mean())
-        print('|#Length std:', np.array(dist_history).std())
+        run_stamp = test_start_time.strftime('%Y%m%d_%H%M%S_%f')
+        directory = make_unique_dir(os.path.join(metrics_path, f'{TEST_SET_NAME}_{run_stamp}'))
+        summary = write_evaluation(directory, episodes, path, TEST_SET_NAME)
+        print('|#Total test:', summary['maps'])
+        print('|#Average length:', summary['travel_dist_mean'])
+        print('|#Length std:', summary['travel_dist_std'])
+        for head in ('h7', 'h8'):
+            print(f'{head.upper()} activation ratio: {summary[head + "_activation_ratio"]:.4%}')
+        if summary['action_diagnostics']:
+            for mode in ABLATIONS:
+                print(f'{mode} action change ratio vs Full: {summary[mode + "_action_change_ratio"]:.4%}')
+        print(f"Distance@95% reached: {summary['reached_95']}, not reached: {summary['not_reached_95']}")
+        if summary['reached_95']:
+            print(f"Distance@95% mean: {summary['distance_at_95_mean']:.4f}, std: {summary['distance_at_95_std']:.4f}")
+        else:
+            print('Distance@95% mean and std: N/A')
+        print(f'Evaluation CSVs: {directory}')
+        if topology_stats:
+            for name, value in topology_metrics(topology_stats).items():
+                print(f'{name}: {value:.6f}')
 
     except KeyboardInterrupt:
         print("CTRL_C pressed. Killing remote workers")
@@ -121,7 +154,7 @@ class Runner(object):
         self.gifs_dir = gifs_dir
         self.device = torch.device('cuda') if USE_GPU else torch.device('cpu')
         self.local_network = PolicyNet(INPUT_DIM, EMBEDDING_DIM)
-        self.local_network.to(self.device)
+        self.local_network.to(self.device).eval()
 
     def set_weights(self, weights):
         self.local_network.load_state_dict(weights)

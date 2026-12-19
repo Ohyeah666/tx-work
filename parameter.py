@@ -14,13 +14,22 @@ LR = 1e-5
 GAMMA = 1
 DECAY_STEP = 256  # not use
 SUMMARY_WINDOW = 32
-FOLDER_NAME = 'origin_main'
+
+# Shared by training and evaluation. Head 7 and head 8 can be ablated independently.
+USE_BOTTLENECK = True       # 编码器第六层的 head 7 是否使用 bottleneck loss
+USE_LONG_RANGE = True       # 编码器第六层的 head 8 是否使用 long-range loss
+TOPOLOGY_DEBUG = False
+FOLDER_NAME = 'hopformer_' + {
+    (False, False): 'baseline',
+    (True, False): 'bottleneck',
+    (False, True): 'long_range',
+    (True, True): 'full',
+}[USE_BOTTLENECK, USE_LONG_RANGE]
 model_path = f'model/{FOLDER_NAME}'
-# 设置加载模型的路径
-LOAD_MODEL_PATH = f'{model_path}/run_20260602_140945__elapsed_running/checkpoint_episode_12000.pth'
+LOAD_MODEL_PATH = None  # set an explicit checkpoint file when resuming
 train_path = f'train/{FOLDER_NAME}'
 gifs_path = f'gifs/{FOLDER_NAME}'
-LOAD_MODEL = True  # do you want to load the model trained before
+LOAD_MODEL = False
 SAVE_IMG_GAP = 100
 ARCHIVE_CHECKPOINT_START_EPISODE = 14400
 ARCHIVE_CHECKPOINT_GAP = 400

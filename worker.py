@@ -1,10 +1,10 @@
-import copy
+from collections import Counter
 import os
 
 import imageio
-import numpy as np
 import torch
 from env import Env
+from observation import graph_observation, STATE_FIELDS, NEXT_STATE_FIELDS, REPLAY_FIELDS
 from parameter import *
 
 
@@ -26,78 +26,19 @@ class Worker:
         self.travel_dist = 0
         self.robot_position = self.env.start_position
 
-        self.episode_buffer = []
+        self.episode_buffer = [[] for _ in range(REPLAY_FIELDS)]
         self.perf_metrics = dict()
-        for i in range(15):
-            self.episode_buffer.append([])
+        self.topology_stats = Counter()
 
-    def get_observations(self):
-        # get observations
-        node_coords = copy.deepcopy(self.env.node_coords)
-        graph = copy.deepcopy(self.env.graph)
-        node_utility = copy.deepcopy(self.env.node_utility)
-        guidepost = copy.deepcopy(self.env.guidepost)
-
-        # normalize observations
-        node_coords = node_coords / 640
-        node_utility = node_utility / 50
-
-        # transfer to node inputs tensor
-        n_nodes = node_coords.shape[0]
-        node_utility_inputs = node_utility.reshape((n_nodes, 1))
-        node_inputs = np.concatenate((node_coords, node_utility_inputs, guidepost), axis=1)
-        node_inputs = torch.FloatTensor(node_inputs).unsqueeze(0).to(self.device)  # (1, node_padding_size+1, 3)
-
-        # padding the number of node to a given node padding size
-        assert node_coords.shape[0] < self.node_padding_size
-        padding = torch.nn.ZeroPad2d((0, 0, 0, self.node_padding_size - node_coords.shape[0]))
-        node_inputs = padding(node_inputs)
-
-        # calculate a mask to padded nodes
-        node_padding_mask = torch.zeros((1, 1, node_coords.shape[0]), dtype=torch.int64).to(self.device)
-        node_padding = torch.ones((1, 1, self.node_padding_size - node_coords.shape[0]), dtype=torch.int64).to(
-            self.device)
-        node_padding_mask = torch.cat((node_padding_mask, node_padding), dim=-1)
-
-        # get the node index of the current robot position
-        current_node_index = self.env.find_index_from_coords(self.robot_position)
-        current_index = torch.tensor([current_node_index]).unsqueeze(0).unsqueeze(0).to(self.device)  # (1,1,1)
-
-        # prepare the adjacent list as padded edge inputs and the adjacent matrix as the edge mask
-        graph = list(graph.values())
-        edge_inputs = []
-        for node in graph:
-            node_edges = list(map(int, node))
-            edge_inputs.append(node_edges)
-
-        adjacent_matrix = self.calculate_edge_mask(edge_inputs)
-        edge_mask = torch.from_numpy(adjacent_matrix).float().unsqueeze(0).to(self.device)
-
-        # padding edge mask
-        assert len(edge_inputs) < self.node_padding_size
-        padding = torch.nn.ConstantPad2d(
-            (0, self.node_padding_size - len(edge_inputs), 0, self.node_padding_size - len(edge_inputs)), 1)
-        edge_mask = padding(edge_mask)
-
-        edge = edge_inputs[current_index]
-        while len(edge) < self.k_size:
-            edge.append(0)
-
-        edge_inputs = torch.tensor(edge).unsqueeze(0).unsqueeze(0).to(self.device)  # (1, 1, k_size)
-
-        # calculate a mask for the padded edges (denoted by 0)
-        edge_padding_mask = torch.zeros((1, 1, K_SIZE), dtype=torch.int64).to(self.device)
-        one = torch.ones_like(edge_padding_mask, dtype=torch.int64).to(self.device)
-        edge_padding_mask = torch.where(edge_inputs == 0, one, edge_padding_mask)
-
-        observations = node_inputs, edge_inputs, current_index, node_padding_mask, edge_padding_mask, edge_mask
-        return observations
+    def get_observations(self, collect_stats=True):
+        return graph_observation(self.env, self.robot_position, self.k_size, self.device,
+                                 node_padding_size=self.node_padding_size,
+                                 stats=self.topology_stats if collect_stats else None)
 
     def select_node(self, observations):
-        node_inputs, edge_inputs, current_index, node_padding_mask, edge_padding_mask, edge_mask = observations
+        edge_inputs = observations[1]
         with torch.no_grad():
-            logp_list = self.local_policy_net(node_inputs, edge_inputs, current_index, node_padding_mask,
-                                              edge_padding_mask, edge_mask)
+            logp_list = self.local_policy_net(*observations)
 
         if self.greedy:
             action_index = torch.argmax(logp_list, dim=1).long()
@@ -109,36 +50,28 @@ class Worker:
 
         return next_position, action_index
 
-    def save_observations(self, observations):
-        node_inputs, edge_inputs, current_index, node_padding_mask, edge_padding_mask, edge_mask = observations
-        self.episode_buffer[0] += copy.deepcopy(node_inputs)
-        self.episode_buffer[1] += copy.deepcopy(edge_inputs)
-        self.episode_buffer[2] += copy.deepcopy(current_index)
-        self.episode_buffer[3] += copy.deepcopy(node_padding_mask).bool()
-        self.episode_buffer[4] += copy.deepcopy(edge_padding_mask).bool()
-        self.episode_buffer[5] += copy.deepcopy(edge_mask).bool()
+    def save_observations(self, observations, fields=STATE_FIELDS):
+        # Each observation is a fresh snapshot. Consecutive transitions can
+        # share its storage because neither the model nor the environment mutates it.
+        for field, tensor in zip(fields, observations):
+            self.episode_buffer[field].append(tensor[0] if tensor is not None else None)
 
     def save_action(self, action_index):
-        self.episode_buffer[6] += action_index.unsqueeze(0).unsqueeze(0)
+        self.episode_buffer[6].append(action_index.view(1, 1))
 
     def save_reward_done(self, reward, done):
-        self.episode_buffer[7] += copy.deepcopy(torch.FloatTensor([[[reward]]]).to(self.device))
-        self.episode_buffer[8] += copy.deepcopy(torch.tensor([[[(int(done))]]]).to(self.device))
+        self.episode_buffer[7].append(torch.tensor([[reward]], dtype=torch.float32, device=self.device))
+        self.episode_buffer[8].append(torch.tensor([[int(done)]], device=self.device))
 
     def save_next_observations(self, observations):
-        node_inputs, edge_inputs, current_index, node_padding_mask, edge_padding_mask, edge_mask = observations
-        self.episode_buffer[9] += copy.deepcopy(node_inputs)
-        self.episode_buffer[10] += copy.deepcopy(edge_inputs)
-        self.episode_buffer[11] += copy.deepcopy(current_index)
-        self.episode_buffer[12] += copy.deepcopy(node_padding_mask).bool()
-        self.episode_buffer[13] += copy.deepcopy(edge_padding_mask).bool()
-        self.episode_buffer[14] += copy.deepcopy(edge_mask).bool()
+        self.save_observations(observations, NEXT_STATE_FIELDS)
 
     def run_episode(self, curr_episode):
         done = False
 
         observations = self.get_observations()
-        for i in range(128):
+        steps = range(128)
+        for i in steps:
             self.save_observations(observations)
             next_position, action_index = self.select_node(observations)
 
@@ -146,7 +79,7 @@ class Worker:
             reward, done, self.robot_position, self.travel_dist = self.env.step(self.robot_position, next_position, self.travel_dist)
             self.save_reward_done(reward, done)
  
-            observations = self.get_observations()
+            observations = self.get_observations(collect_stats=not done and i < steps.stop - 1)
             self.save_next_observations(observations)
 
             # save a frame
@@ -162,6 +95,7 @@ class Worker:
         self.perf_metrics['travel_dist'] = self.travel_dist
         self.perf_metrics['explored_rate'] = self.env.explored_rate
         self.perf_metrics['success_rate'] = done
+        self.perf_metrics['topology'] = self.topology_stats
 
         # save gif
         if self.save_image:
@@ -171,15 +105,6 @@ class Worker:
     def work(self, currEpisode):
         self.run_episode(currEpisode)
 
-    def calculate_edge_mask(self, edge_inputs):
-        size = len(edge_inputs)
-        bias_matrix = np.ones((size, size))
-        for i in range(size):
-            for j in range(size):
-                if j in edge_inputs[i]:
-                    bias_matrix[i][j] = 0
-        return bias_matrix
-    
     def make_gif(self, path, n):
         with imageio.get_writer('{}/{}_explored_rate_{:.4g}.gif'.format(path, n, self.env.explored_rate), mode='I', duration=0.5) as writer:
             for frame in self.env.frame_files:

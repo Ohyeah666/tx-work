@@ -1,12 +1,13 @@
-import imageio
 import csv
 import os
-import copy
+from collections import Counter
+
+import imageio
 import numpy as np
 import torch
-import matplotlib.pyplot as plt
 from env import Env
-from model import PolicyNet
+from evaluation import ABLATIONS
+from observation import graph_observation
 from test_parameter import *
 
 
@@ -27,24 +28,31 @@ class TestWorker:
         self.travel_dist = 0
         self.robot_position = self.env.start_position
         self.perf_metrics = dict()
+        self.topology_stats = Counter()
+        self.action_changes = (torch.zeros(len(ABLATIONS), dtype=torch.long, device=device)
+                               if ACTION_CHANGE_DIAGNOSTICS else None)
+        self.attention_heads = ((True, True) if ACTION_CHANGE_DIAGNOSTICS else
+                                (policy_net.bottleneck, policy_net.long_range))
 
     def run_episode(self, curr_episode):
         done = False
+        # Env.begin() scans the start pose but only step() updates explored_rate.
+        distance_at_95 = 0.0 if self.env.evaluate_exploration_rate() >= 0.95 else None
 
-        observations = self.get_observations()
         for i in range(128):
+            observations = self.get_observations()
             next_position, action_index = self.select_node(observations)
 
             reward, done, self.robot_position, self.travel_dist = self.env.step(self.robot_position, next_position,
                                                                                 self.travel_dist)
-
-            observations = self.get_observations()
+            if distance_at_95 is None and self.env.explored_rate >= 0.95:
+                distance_at_95 = self.travel_dist
 
             # save evaluation data
             if SAVE_TRAJECTORY:
                 if not os.path.exists(trajectory_path):
                     os.makedirs(trajectory_path)
-                csv_filename = f'results/trajectory/ours_trajectory_result.csv'
+                csv_filename = os.path.join(trajectory_path, 'ours_trajectory_result.csv')
                 new_file = False if os.path.exists(csv_filename) else True
                 field_names = ['dist', 'area']
                 with open(csv_filename, 'a') as csvfile:
@@ -65,12 +73,18 @@ class TestWorker:
         self.perf_metrics['travel_dist'] = self.travel_dist
         self.perf_metrics['explored_rate'] = self.env.explored_rate
         self.perf_metrics['success_rate'] = done
+        self.perf_metrics['map_name'] = self.env.map_list[self.env.map_index]
+        self.perf_metrics['distance_at_95'] = distance_at_95
+        self.perf_metrics['decisions'] = i + 1
+        self.perf_metrics['topology'] = self.topology_stats
+        self.perf_metrics['action_changes'] = (dict(zip(ABLATIONS, self.action_changes.tolist()))
+                                              if self.action_changes is not None else None)
 
         # save final path length
         if SAVE_LENGTH:
             if not os.path.exists(length_path):
                 os.makedirs(length_path)
-            csv_filename = f'results/length/ours_length_result.csv'
+            csv_filename = os.path.join(length_path, 'ours_length_result.csv')
             new_file = False if os.path.exists(csv_filename) else True
             field_names = ['dist']
             with open(csv_filename, 'a') as csvfile:
@@ -85,59 +99,24 @@ class TestWorker:
             self.make_gif(self.gifs_path, curr_episode)
 
     def get_observations(self):
-        # get observations
-        node_coords = copy.deepcopy(self.env.node_coords)
-        graph = copy.deepcopy(self.env.graph)
-        node_utility = copy.deepcopy(self.env.node_utility)
-        guidepost = copy.deepcopy(self.env.guidepost)
-
-        # normalize observations
-        node_coords = node_coords / 640
-        node_utility = node_utility / 50
-
-        # transfer to node inputs tensor
-        n_nodes = node_coords.shape[0]
-        node_utility_inputs = node_utility.reshape((n_nodes, 1))
-        node_inputs = np.concatenate((node_coords, node_utility_inputs, guidepost), axis=1)
-        node_inputs = torch.FloatTensor(node_inputs).unsqueeze(0).to(self.device)  # (1, node_padding_size+1, 3)
-
-        # calculate a mask for padded node
-        node_padding_mask = None
-
-        # get the node index of the current robot position
-        current_node_index = self.env.find_index_from_coords(self.robot_position)
-        current_index = torch.tensor([current_node_index]).unsqueeze(0).unsqueeze(0).to(self.device)  # (1,1,1)
-
-        # prepare the adjacent list as padded edge inputs and the adjacent matrix as the edge mask
-        graph = list(graph.values())
-        edge_inputs = []
-        for node in graph:
-            node_edges = list(map(int, node))
-            edge_inputs.append(node_edges)
-
-        adjacent_matrix = self.calculate_edge_mask(edge_inputs)
-        edge_mask = torch.from_numpy(adjacent_matrix).float().unsqueeze(0).to(self.device)
-
-        edge = edge_inputs[current_index]
-        while len(edge) < self.k_size:
-            edge.append(0)
-
-        edge_inputs = torch.tensor(edge).unsqueeze(0).unsqueeze(0).to(self.device)  # (1, 1, k_size)
-
-        edge_padding_mask = torch.zeros((1, 1, K_SIZE), dtype=torch.int64).to(self.device)
-        one = torch.ones_like(edge_padding_mask, dtype=torch.int64).to(self.device)
-        edge_padding_mask = torch.where(edge_inputs == 0, one, edge_padding_mask)
-
-        observations = node_inputs, edge_inputs, current_index, node_padding_mask, edge_padding_mask, edge_mask
-        return observations
+        return graph_observation(self.env, self.robot_position, self.k_size, self.device,
+                                 stats=self.topology_stats, attention_heads=self.attention_heads)
 
     def select_node(self, observations):
-        node_inputs, edge_inputs, current_index, node_padding_mask, edge_padding_mask, edge_mask = observations
+        edge_inputs = observations[1]
         with torch.no_grad():
-            logp_list = self.local_policy_net(node_inputs, edge_inputs, current_index, node_padding_mask, edge_padding_mask, edge_mask)
+            logp_list = self.local_policy_net(*observations, attention_heads=self.attention_heads)
+            greedy_action = logp_list.argmax(dim=1)
+            if self.action_changes is not None:
+                # Every mode sees the same state, cached targets, action order and weights.
+                alternatives = torch.stack([
+                    self.local_policy_net(*observations, attention_heads=heads).argmax(dim=1)
+                    for heads in ABLATIONS.values()
+                ])
+                self.action_changes += (alternatives != greedy_action).squeeze(1)
 
         if self.greedy:
-            action_index = torch.argmax(logp_list, dim=1).long()
+            action_index = greedy_action
         else:
             action_index = torch.multinomial(logp_list.exp(), 1).long().squeeze(1)
 
@@ -145,15 +124,6 @@ class TestWorker:
         next_position = self.env.node_coords[next_node_index]
 
         return next_position, action_index
-
-    def calculate_edge_mask(self, edge_inputs):
-        size = len(edge_inputs)
-        bias_matrix = np.ones((size, size))
-        for i in range(size):
-            for j in range(size):
-                if j in edge_inputs[i]:
-                    bias_matrix[i][j] = 0
-        return bias_matrix
 
     def make_gif(self, path, n):
         with imageio.get_writer('{}/{}_explored_rate_{:.4g}.gif'.format(path, n, self.env.explored_rate), mode='I', duration=0.5) as writer:

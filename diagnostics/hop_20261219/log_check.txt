@@ -1,0 +1,13 @@
+Full train/hopformer_full/events.out.tfevents.1797598564.665b90f87d43.3689.0 275 80 8848 ['Perf/Reward', 'Losses/Q Value Loss', 'Losses/Entropy', 'Losses/Policy Grad Norm', 'Losses/Q Value Grad Norm', 'Losses/Log Alpha', 'Perf/Travel Distance', 'Perf/Success Rate', 'Perf/Explored Rate', 'Attention/h7_activation_ratio', 'Attention/h8_activation_ratio']
+W&B 9ijxq8ii 275 80 8848 aligned 275 3025 max relative scaled err 5.8331758375857184e-08
+Origin train/origin_main/events.out.tfevents.1780380585.huiwei-System-Product-Name.2627779.0 529 79 16975 ['Perf/Reward', 'Losses/Q Value Loss', 'Losses/Entropy', 'Losses/Policy Grad Norm', 'Losses/Q Value Grad Norm', 'Losses/Log Alpha', 'Perf/Travel Distance', 'Perf/Success Rate', 'Perf/Explored Rate']
+W&B 0huefstd 528 79 16943 aligned 528 4752 max relative scaled err 5.944873426510902e-08
+Repro train/ae_clean/events.out.tfevents.1776761145.huiwei-System-Product-Name.1422586.0 593 79 19023 ['Losses/Q Value Loss', 'Losses/Entropy', 'Losses/Policy Grad Norm', 'Losses/Q Value Grad Norm', 'Losses/Log Alpha', 'Perf/Reward', 'Perf/Travel Distance', 'Perf/Explored Rate', 'Perf/Success Rate']
+Off train/origin-cnn-edge-off/events.out.tfevents.1788504914.k8s-w6.1399129.0 549 79 17600 ['Perf/Reward', 'Losses/Q Value Loss', 'Losses/Entropy', 'Losses/Policy Grad Norm', 'Losses/Q Value Grad Norm', 'Losses/Log Alpha', 'Perf/Travel Distance', 'Perf/Success Rate', 'Perf/Explored Rate']
+W&B dzor5cde 549 79 17600 aligned 549 4941 max relative scaled err 5.821338465425325e-08
+CNN train/cnn_stride4_dilation_edge_dist/events.out.tfevents.1785986834.k8s-w6.4026014.0 549 79 17600 ['Perf/Reward', 'Losses/Q Value Loss', 'Losses/Entropy', 'Losses/Policy Grad Norm', 'Losses/Q Value Grad Norm', 'Losses/Log Alpha', 'Perf/Travel Distance', 'Perf/Success Rate', 'Perf/Explored Rate']
+W&B mqfuj0ge 549 79 17600 aligned 549 4941 max relative scaled err 5.878881848477651e-08
+Edge train/only_edge_dist/events.out.tfevents.1785643364.k8s-w6.1836792.0 549 79 17600 ['Perf/Reward', 'Losses/Q Value Loss', 'Losses/Entropy', 'Losses/Policy Grad Norm', 'Losses/Q Value Grad Norm', 'Losses/Log Alpha', 'Perf/Travel Distance', 'Perf/Success Rate', 'Perf/Explored Rate']
+W&B jvveoo89 549 79 17600 aligned 549 4941 max relative scaled err 5.918766585863665e-08
+CNNonly train/only_cnn_stride4_dilation/events.out.tfevents.1785745630.k8s-w6.2534663.0 549 79 17600 ['Perf/Reward', 'Losses/Q Value Loss', 'Losses/Entropy', 'Losses/Policy Grad Norm', 'Losses/Q Value Grad Norm', 'Losses/Log Alpha', 'Perf/Travel Distance', 'Perf/Success Rate', 'Perf/Explored Rate']
+W&B iy1vgxcn 549 79 17600 aligned 549 4941 max relative scaled err 5.795135236011758e-08

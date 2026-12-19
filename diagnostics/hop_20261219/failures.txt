@@ -1,0 +1,22 @@
+test 66 two-cycle from decision (0-based) 40 first plateau 29
+40 current, next 149 144 coverage 0.8490835336538461 distance 1524.5682309829724 min hop 13.0 candidates 15 positive 11 H8 sets 1 H8 target counts [11] closer [142 138]
+Full argmax 144 p(loop) 0.27350426 p(progress) 0.08164885
+local argmax 148 p(loop) 0.097849205 p(progress) 0.08413283
+repro argmax 138 p(loop) 1.32851925e-08 p(progress) 0.99999815
+41 current, next 144 149 coverage 0.8490835336538461 distance 1552.371108531888 min hop 13.0 candidates 16 positive 11 H8 sets 1 H8 target counts [11] closer [142 135 138 128]
+Full argmax 149 p(loop) 0.3217005 p(progress) 0.21526521
+local argmax 149 p(loop) 0.12823263 p(progress) 0.17962356
+repro argmax 128 p(loop) 7.09106e-09 p(progress) 0.9999999
+forced next node 138
+after single intervention, coverage, distance, steps, done 1.0 3097.9082563136917 71 True
+test 79 two-cycle from decision (0-based) 19 first plateau 17
+19 current, next 81 72 coverage 0.5593465909090909 distance 663.0682545109374 min hop 6.0 candidates 16 positive 4 H8 sets 3 H8 target counts [0 2 4] closer [69 70 71 65]
+Full argmax 72 p(loop) 0.9467315 p(progress) 0.0024464338
+local argmax 65 p(loop) 0.0006755602 p(progress) 0.99170846
+repro argmax 65 p(loop) 7.169531e-09 p(progress) 1.0
+20 current, next 72 81 coverage 0.5593465909090909 distance 685.0682545109374 min hop 6.0 candidates 19 positive 4 H8 sets 3 H8 target counts [0 2 4] closer [69 70 63]
+Full argmax 81 p(loop) 0.651401 p(progress) 0.00010521081
+local argmax 63 p(loop) 0.04204672 p(progress) 0.31350505
+repro argmax 63 p(loop) 3.6498446e-09 p(progress) 1.0
+forced next node 65
+after single intervention, coverage, distance, steps, done 1.0 1672.9959864844054 41 True

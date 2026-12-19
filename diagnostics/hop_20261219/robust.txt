@@ -1,0 +1,176 @@
+timeouts {('test', 79), ('test', 66)}
+complex clean
+metric n mean lo hi median meanabs min max W T L
+full distance all finite means (two separate denominators) 1613.6634021297846 1613.6634021297846 paired complete means 1613.6634021297846 1613.6634021297846
+full d95 all finite means (two separate denominators) 1446.5386438538312 1446.5386438538312 paired complete means 1446.5386438538312 1446.5386438538312
+disable_h7 distance all finite means (two separate denominators) 1613.6634021297846 1606.7111335560662 paired complete means 1613.6634021297846 1606.7111335560662
+paired complete 100 6.952 -3.363 18.109 0.0 26.221 -182.88 252.574 17 52 31
+all finite pairs 100 6.952 -3.363 18.109 0.0 26.221 -182.88 252.574 17 52 31
+disable_h7 d95 all finite means (two separate denominators) 1446.5386438538312 1434.4018070430443 paired complete means 1446.5386438538312 1434.4018070430443
+paired complete 100 12.137 0.664 25.877 0.0 26.529 -117.197 457.453 17 56 27
+all finite pairs 100 12.137 0.664 25.877 0.0 26.529 -117.197 457.453 17 56 27
+paired complete, tail -5.184568237068318
+paired complete, step diff, revisit diff, zero utility step diff 0.12 0.05 -0.08
+disable_h8 distance all finite means (two separate denominators) 1613.6634021297846 1608.4757402317202 paired complete means 1613.6634021297846 1608.4757402317202
+paired complete 100 5.188 -3.285 14.536 0.0 17.473 -168.982 280.378 15 67 18
+all finite pairs 100 5.188 -3.285 14.536 0.0 17.473 -168.982 280.378 15 67 18
+disable_h8 d95 all finite means (two separate denominators) 1446.5386438538312 1442.953731037317 paired complete means 1446.5386438538312 1442.953731037317
+paired complete 100 3.585 -4.165 11.702 0.0 15.955 -130.332 207.087 14 70 16
+all finite pairs 100 3.585 -4.165 11.702 0.0 15.955 -130.332 207.087 14 70 16
+paired complete, tail 1.6027490815503744
+paired complete, step diff, revisit diff, zero utility step diff -0.1 0.01 0.0
+disable_both distance all finite means (two separate denominators) 1613.6634021297846 1602.8332326967427 paired complete means 1613.6634021297846 1602.8332326967427
+paired complete 100 10.83 0.229 22.228 0.0 29.025 -168.982 252.574 21 41 38
+all finite pairs 100 10.83 0.229 22.228 0.0 29.025 -168.982 252.574 21 41 38
+disable_both d95 all finite means (two separate denominators) 1446.5386438538312 1433.7882818060625 paired complete means 1446.5386438538312 1433.7882818060625
+paired complete 100 12.75 1.022 26.841 0.0 27.357 -92.491 457.453 23 49 28
+all finite pairs 100 12.75 1.022 26.841 0.0 27.357 -92.491 457.453 23 49 28
+paired complete, tail -1.9201926147271866
+paired complete, step diff, revisit diff, zero utility step diff 0.06 0.06 0.02
+repro distance all finite means (two separate denominators) 1613.6634021297846 1595.8564771884487 paired complete means 1613.6634021297846 1595.8564771884487
+paired complete 100 17.807 -16.701 52.412 23.395 142.904 -450.345 510.545 48 0 52
+all finite pairs 100 17.807 -16.701 52.412 23.395 142.904 -450.345 510.545 48 0 52
+repro d95 all finite means (two separate denominators) 1446.5386438538312 1424.9613803297625 paired complete means 1446.5386438538312 1424.9613803297625
+paired complete 100 21.577 -16.644 59.247 39.858 153.539 -719.868 492.048 41 0 59
+all finite pairs 100 21.577 -16.644 59.247 39.858 153.539 -719.868 492.048 41 0 59
+paired complete, tail -3.7703385827329203
+paired complete, step diff, revisit diff, zero utility step diff -1.08 0.25 -0.66
+complete: per-map h7_active mean rate 0.23837041911605814 Spearman w/ distance and Full-off 0.168 0.013
+complete: per-map h8_active mean rate 0.45639167070871856 Spearman w/ distance and Full-off 0.257 0.055
+complete: per-map change_disable_both mean rate 0.02590100713451404 Spearman w/ distance and Full-off 0.005 0.241
+test clean
+decisions 3224 valid 56015.0 pmax=0.87266 entropy=0.3186 zero_neighbor=0.079715 no_local=0.050248 baseline_error 0.0
+h7_ N 9579 states 997 act=0.17101 state=0.30924 all|on=0.13842 same|on=0 chosen=0.1799 set_size=2.7812 mass=0.68277 uniform=0.67301 high=0.70957 change|on=0.057172
+h8_ N 17671 states 1199 act=0.31547 state=0.3719 all|on=0.6764 same|on=0.26439 chosen=0.33375 set_size=14.232 mass=0.86986 uniform=0.88995 high=0.89672 change|on=0.023353
+any_active 1297 both-off changes|active 0.059367771781033155 changed maps 41
+disable_h7 57 changed=0.01768 tv=0.018676 tv_active=0.046423 p90=0.020231
+disable_h8 28 changed=0.0086849 tv=0.027955 tv_active=0.069488 p90=0.092036
+disable_both 77 changed=0.023883 tv=0.034554 tv_active=0.085891 p90=0.10377
+shuffle 112 changed=0.034739 tv=0.03032 tv_active=0.075367 p90=0.079678
+self 71 changed=0.022022 tv=0.03165 tv_active=0.078673 p90=0.082922
+early 160 changed=0.049628 tv=0.0058676 tv_active=0.014585 p90=0.018668
+repro 22 changed=0.0068238 tv=0.026515 tv_active=0.065908 p90=0.050726
+shuffle differs 1296 changes when differs 0.08641975308641975
+no_local 162 20 change_disable_both=0.12346 tv_disable_both=0.10296 pmax=0.85074 margin=0.74106
+has_local 3062 57 change_disable_both=0.018615 tv_disable_both=0.030934 pmax=0.87382 margin=0.77452
+post95 226 8 change_disable_both=0.035398 tv_disable_both=0.039151 pmax=0.89569 margin=0.80939
+pre95 2998 69 change_disable_both=0.023015 tv_disable_both=0.034207 pmax=0.87093 margin=0.77009
+margin<.2 283 20 change_disable_both=0.070671 tv_disable_both=0.04237 pmax=0.48062 margin=0.097048
+margin>=.2 2941 57 change_disable_both=0.019381 tv_disable_both=0.033801 pmax=0.91039 margin=0.83787
+changed 77 77 change_disable_both=1 tv_disable_both=0.52039 pmax=0.67822 margin=0.45214
+unchanged 3147 0 change_disable_both=0 tv_disable_both=0.022666 pmax=0.87742 margin=0.78069
+q systematic 845 q_change=0.074556 q_critics_disagree=0.57396 q_actor_disagree=0.40355 q_delta_span=0.16003 median span 0.0
+changed q both prefer full, split, both prefer off 36 34 7
+metric n mean lo hi median meanabs min max W T L
+full distance all finite means (two separate denominators) 1259.5580318554137 1259.5580318554137 paired complete means 1213.5052395483967 1213.5052395483967
+full d95 all finite means (two separate denominators) 1121.9296924248447 1121.9296924248447 paired complete means 1121.9296924248447 1121.9296924248447
+disable_h7 distance all finite means (two separate denominators) 1259.5580318554137 1246.211587504682 paired complete means 1213.5052395483967 1213.9674386594095
+paired complete 98 -0.462 -9.744 8.366 0.0 16.422 -275.894 196.17 17 65 16
+all finite pairs 100 13.346 -7.152 46.135 0.0 29.893 -275.894 1379.94 17 66 17
+disable_h7 d95 all finite means (two separate denominators) 1121.9296924248447 1127.1642341446866 paired complete means 1121.9296924248447 1122.2529789570972
+paired complete 98 -0.323 -9.564 8.685 0.0 14.996 -275.894 222.499 16 69 13
+all finite pairs 98 -0.323 -9.564 8.685 0.0 14.996 -275.894 222.499 16 69 13
+paired complete, tail -0.13891257876020416
+paired complete, step diff, revisit diff, zero utility step diff -0.05102040816326531 -0.02040816326530612 0.030612244897959183
+disable_h8 distance all finite means (two separate denominators) 1259.5580318554137 1247.9851309113242 paired complete means 1213.5052395483967 1214.7114047512657
+paired complete 98 -1.206 -6.386 4.158 0.0 9.713 -85.16 114.277 12 79 7
+all finite pairs 100 11.573 -3.961 37.823 0.0 22.273 -85.16 1112.134 12 79 9
+disable_h8 d95 all finite means (two separate denominators) 1121.9296924248447 1131.2739410178172 paired complete means 1121.9296924248447 1123.6719118329672
+paired complete 98 -1.742 -9.151 6.007 0.0 13.449 -148.57 182.192 13 79 6
+all finite pairs 98 -1.742 -9.151 6.007 0.0 13.449 -148.57 182.192 13 79 6
+paired complete, tail 0.536054205253547
+paired complete, step diff, revisit diff, zero utility step diff -0.05102040816326531 -0.01020408163265306 0.0
+disable_both distance all finite means (two separate denominators) 1259.5580318554137 1245.0338093459582 paired complete means 1213.5052395483967 1214.0846118769864
+paired complete 98 -0.579 -11.86 10.186 0.0 23.783 -252.748 196.17 20 58 20
+all finite pairs 100 14.524 -7.542 47.596 0.0 38.399 -252.748 1345.841 20 58 22
+disable_both d95 all finite means (two separate denominators) 1121.9296924248447 1123.3481752887903 paired complete means 1121.9296924248447 1118.0500306868814
+paired complete 98 3.88 -7.203 14.665 0.0 23.29 -252.748 222.499 17 62 19
+all finite pairs 98 3.88 -7.203 14.665 0.0 23.29 -252.748 222.499 17 62 19
+paired complete, tail -4.459034066553209
+paired complete, step diff, revisit diff, zero utility step diff -0.04081632653061224 0.0 0.030612244897959183
+repro distance all finite means (two separate denominators) 1259.5580318554137 1211.910764084612 paired complete means 1213.5052395483967 1205.7719387715454
+paired complete 98 7.733 -23.759 38.431 4.163 117.976 -458.308 386.458 46 0 52
+all finite pairs 100 47.647 -7.93 118.281 5.005 155.685 -458.308 2420.755 46 0 54
+repro d95 all finite means (two separate denominators) 1121.9296924248447 1083.0145452258578 paired complete means 1121.9296924248447 1077.6736053088973
+paired complete 98 44.256 16.139 71.418 51.7 107.994 -407.913 416.264 30 0 68
+all finite pairs 98 44.256 16.139 71.418 51.7 107.994 -407.913 416.264 30 0 68
+paired complete, tail -36.522786339095866
+paired complete, step diff, revisit diff, zero utility step diff -1.030612244897959 0.030612244897959183 -0.6530612244897959
+complete: per-map h7_active mean rate 0.15438692878104568 Spearman w/ distance and Full-off 0.587 -0.127
+complete: per-map h8_active mean rate 0.2851450631099337 Spearman w/ distance and Full-off 0.617 -0.065
+complete: per-map change_disable_both mean rate 0.021709894864250935 Spearman w/ distance and Full-off 0.308 -0.042
+all clean
+decisions 7265 valid 124428.0 pmax=0.86895 entropy=0.32663 zero_neighbor=0.066896 no_local=0.059188 baseline_error 0.0
+h7_ N 26071 states 2803 act=0.20953 state=0.38582 all|on=0.10667 same|on=0 chosen=0.21776 set_size=2.7563 mass=0.70285 uniform=0.67052 high=0.73798 change|on=0.047449
+h8_ N 49552 states 3398 act=0.39824 state=0.46772 all|on=0.68334 same|on=0.26162 chosen=0.41666 set_size=14.185 mass=0.84291 uniform=0.89042 high=0.86695 change|on=0.023543
+any_active 3635 both-off changes|active 0.05061898211829436 changed maps 103
+disable_h7 133 changed=0.018307 tv=0.020193 tv_active=0.040359 p90=0.031561
+disable_h8 80 changed=0.011012 tv=0.030551 tv_active=0.061061 p90=0.1032
+disable_both 184 changed=0.025327 tv=0.038691 tv_active=0.077329 p90=0.12051
+shuffle 278 changed=0.038266 tv=0.036494 tv_active=0.072938 p90=0.10597
+self 198 changed=0.027254 tv=0.037392 tv_active=0.074732 p90=0.10508
+early 462 changed=0.063593 tv=0.0069302 tv_active=0.013851 p90=0.020108
+repro 68 changed=0.0093599 tv=0.033391 tv_active=0.066735 p90=0.087117
+shuffle differs 3621 changes when differs 0.0767743717205192
+no_local 430 45 change_disable_both=0.10465 tv_disable_both=0.097028 pmax=0.84946 margin=0.74097
+has_local 6835 139 change_disable_both=0.020337 tv_disable_both=0.035021 pmax=0.87018 margin=0.76866
+post95 600 25 change_disable_both=0.041667 tv_disable_both=0.052875 pmax=0.88373 margin=0.79463
+pre95 6665 159 change_disable_both=0.023856 tv_disable_both=0.037414 pmax=0.86762 margin=0.76454
+margin<.2 640 69 change_disable_both=0.10781 tv_disable_both=0.059141 pmax=0.47837 margin=0.096934
+margin>=.2 6625 115 change_disable_both=0.017358 tv_disable_both=0.036716 pmax=0.90668 margin=0.83176
+changed 184 184 change_disable_both=1 tv_disable_both=0.47613 pmax=0.6408 margin=0.38497
+unchanged 7081 0 change_disable_both=0 tv_disable_both=0.027325 pmax=0.87488 margin=0.77695
+q systematic 1897 q_change=0.10016 q_critics_disagree=0.5709 q_actor_disagree=0.39273 q_delta_span=0.20547 median span 0.0
+changed q both prefer full, split, both prefer off 68 90 26
+gradient subset 913 valid 15548.0
+h7_ 3374 9490 active=0.21701 L1active=2.1961 L1inactive=12.433 L1share=0.15012 grad_on_per_row=0.0006509 grad_off_per_row=0.0010213 L1targets=1.3064 direction=0.28019 weighted_direction=0.33011
+h8_ 6311 89519 active=0.4059 L1active=3.0456 L1inactive=5.8519 L1share=0.3423 grad_on_per_row=0.00048258 grad_off_per_row=0.00063353 L1targets=2.3981 direction=0.17867 weighted_direction=0.19317
+H7 six, fraction, cut count, fraction 9359 0.9861959957850369 0 0.0
+H8 Jaccard 0.8716503559285117 47990.0
+h7_6 404 full_own=2.1134 full_direct=1.34 full_total=1.4251 local_own=4.837e-05 local_direct=4.084e-05 local_total=0.095715 repro_own=6.4037e-06 repro_direct=1.1364e-05 repro_total=0.04925
+other6 436 full_own=0.53242 full_direct=0.32213 full_total=0.4181 local_own=0.00033668 local_direct=0.00028396 local_total=0.091635 repro_own=7.6439e-05 repro_direct=0.00011563 repro_total=0.053737
+h8 771 full_own=0.86392 full_direct=0.3361 full_total=0.36443 local_own=0 local_direct=0 local_total=0.14774 repro_own=0 repro_direct=0 repro_total=0.068286
+shared8 374 full_own=0.75387 full_direct=0.32002 full_total=0.35182 local_own=0 local_direct=0 local_total=0.14755 repro_own=0 repro_direct=0 repro_total=0.068928
+paired, H7 six vs other6 local_own 336 4.83698295e-05 0.00033949473 0.9226190476190477
+paired, H7 six vs other6 repro_own 336 6.8808428500000005e-06 8.362619500000001e-05 0.8898809523809523
+paired, H7 six vs other6 full_own 336 1.9601293 0.7159996 0.18452380952380953
+metric n mean lo hi median meanabs min max W T L
+full distance all finite means (two separate denominators) 1436.6107169925992 1436.6107169925992 paired complete means 1415.6053216602086 1415.6053216602086
+full d95 all finite means (two separate denominators) 1285.8736072879692 1285.8736072879692 paired complete means 1285.8736072879692 1285.8736072879692
+disable_h7 distance all finite means (two separate denominators) 1436.6107169925992 1426.4613605303741 paired complete means 1415.6053216602086 1412.3228401223673
+paired complete 198 3.282 -3.688 10.381 0.0 21.371 -275.894 252.574 34 117 47
+all finite pairs 200 10.149 -1.956 27.407 0.0 28.057 -275.894 1379.94 34 118 48
+disable_h7 d95 all finite means (two separate denominators) 1285.8736072879692 1281.5549742946152 paired complete means 1285.8736072879692 1279.9039022328284
+paired complete 198 5.97 -1.49 14.294 0.0 20.821 -275.894 457.453 33 125 40
+all finite pairs 198 5.97 -1.49 14.294 0.0 20.821 -275.894 457.453 33 125 40
+paired complete, tail -2.687223517299656
+paired complete, step diff, revisit diff, zero utility step diff 0.03535353535353535 0.015151515151515152 -0.025252525252525252
+disable_h8 distance all finite means (two separate denominators) 1436.6107169925992 1428.230435571522 paired complete means 1415.6053216602086 1413.5822812565455
+paired complete 198 2.023 -2.965 7.441 0.0 13.632 -168.982 280.378 27 146 25
+all finite pairs 200 8.38 -1.22 22.282 0.0 19.873 -168.982 1112.134 27 146 27
+disable_h8 d95 all finite means (two separate denominators) 1285.8736072879692 1287.8969510778672 paired complete means 1285.8736072879692 1284.925355875568
+paired complete 198 0.948 -4.472 6.633 0.0 14.714 -148.57 207.087 27 149 22
+all finite pairs 198 0.948 -4.472 6.633 0.0 14.714 -148.57 207.087 27 149 22
+paired complete, tail 1.0747889912620456
+paired complete, step diff, revisit diff, zero utility step diff -0.07575757575757576 0.0 0.0
+disable_both distance all finite means (two separate denominators) 1436.6107169925992 1423.93352102135 paired complete means 1415.6053216602086 1410.4222991596916
+paired complete 198 5.183 -2.462 13.085 0.0 26.43 -252.748 252.574 41 99 58
+all finite pairs 200 12.677 -0.017 29.704 0.0 33.712 -252.748 1345.841 41 99 60
+disable_both d95 all finite means (two separate denominators) 1285.8736072879692 1279.3482288150574 paired complete means 1285.8736072879692 1277.5137938783867
+paired complete 198 8.36 0.174 17.248 0.0 25.344 -252.748 457.453 40 111 47
+all finite pairs 198 8.36 0.174 17.248 0.0 25.344 -252.748 457.453 40 111 47
+paired complete, tail -3.1767909090653186
+paired complete, step diff, revisit diff, zero utility step diff 0.010101010101010102 0.030303030303030304 0.025252525252525252
+repro distance all finite means (two separate denominators) 1436.6107169925992 1403.8836206365302 paired complete means 1415.6053216602086 1402.7843319113954
+paired complete 198 12.821 -10.357 35.511 5.669 130.566 -458.308 510.545 94 0 104
+all finite pairs 200 32.727 -1.213 72.189 8.394 149.294 -458.308 2420.755 94 0 106
+repro d95 all finite means (two separate denominators) 1285.8736072879692 1253.98796277781 paired complete means 1285.8736072879692 1253.0714714810513
+paired complete 198 32.802 8.707 56.611 45.738 130.996 -719.868 492.048 71 0 127
+all finite pairs 198 32.802 8.707 56.611 45.738 130.996 -719.868 492.048 71 0 127
+paired complete, tail -19.98114605810448
+paired complete, step diff, revisit diff, zero utility step diff -1.0555555555555556 0.1414141414141414 -0.6565656565656566
+complete: per-map h7_active mean rate 0.19680283299064796 Spearman w/ distance and Full-off 0.509 -0.014
+complete: per-map h8_active mean rate 0.3716332487658857 Spearman w/ distance and Full-off 0.544 0.042
+complete: per-map change_disable_both mean rate 0.023826618233070685 Spearman w/ distance and Full-off 0.211 0.127
+test 66 N 128 changes [0.0, 51.0, 51.0]
+test 79 N 128 changes [111.0, 111.0, 111.0]

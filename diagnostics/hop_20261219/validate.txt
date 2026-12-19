@@ -1,0 +1,5 @@
+complex 2 full 1985.4154118200704 1894.596612177192 {'disable_h7': 4, 'disable_h8': 2, 'disable_both': 5} OK
+test 79 full 3061.0682545109375 None {'disable_h7': 111, 'disable_h8': 111, 'disable_both': 111} OK
+complex 7 disable_both 3145.1991205720365 1677.1188932734449 None OK
+test 45 disable_h7 1442.18900384516 1359.18900384516 None OK
+test 66 repro 1550.466350067718 1254.1422075618798 None OK
