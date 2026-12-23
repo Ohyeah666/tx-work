@@ -2,9 +2,10 @@ from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
+from scipy.sparse import csr_matrix
 
+from trajectory_visitation import frontier_progress, path_repetition
 from parameter import (
-    ACTION_FEATURE_DIM,
     BRANCH_GAIN_EPS,
     GRAPH_DISTANCE_NORMALIZER,
     PADDING_NODE_INDEX,
@@ -16,8 +17,11 @@ from parameter import (
     USE_ACTION_FEATURE_BRANCH_MEMORY,
     USE_ACTION_FEATURE_BRANCH_UTILITY,
     USE_ACTION_FEATURE_EDGE_DIST,
+    USE_ACTION_FEATURE_FRONTIER_PROGRESS,
     USE_ACTION_FEATURE_IMMEDIATE_REVERSE,
     USE_ACTION_FEATURE_NEXT_NODE_MEMORY,
+    USE_ACTION_FEATURE_PATH_REPETITION,
+    USE_ACTION_FEATURE_REDUNDANCY,
     USE_DIRECTIONAL_BRANCH_FEATURES,
     USE_NODE_FEATURE_GRAPH_DIST_TO_CURRENT,
     USE_NODE_FEATURE_TRAJECTORY_MEMORY,
@@ -27,6 +31,9 @@ from parameter import (
 )
 
 
+ACTION_FEATURE_PATH_REPETITION = 'path_repetition'
+ACTION_FEATURE_FRONTIER_PROGRESS = 'frontier_progress'
+ACTION_FEATURE_REDUNDANCY = 'redundancy'
 ACTION_FEATURE_EDGE_DIST = 'edge_dist_norm'
 ACTION_FEATURE_IMMEDIATE_REVERSE = 'is_immediate_reverse'
 ACTION_FEATURE_NEXT_NODE_MEMORY = 'next_node_memory'
@@ -42,6 +49,9 @@ class FeatureConfig:
     use_visit_count: bool = USE_NODE_FEATURE_VISIT_COUNT
     use_node_memory: bool = USE_NODE_FEATURE_TRAJECTORY_MEMORY
     use_action_features: bool = USE_ACTION_FEATURES
+    use_action_feature_path_repetition: bool = USE_ACTION_FEATURE_PATH_REPETITION
+    use_action_feature_frontier_progress: bool = USE_ACTION_FEATURE_FRONTIER_PROGRESS
+    use_action_feature_redundancy: bool = USE_ACTION_FEATURE_REDUNDANCY
     use_action_feature_edge_dist: bool = USE_ACTION_FEATURE_EDGE_DIST
     use_action_feature_immediate_reverse: bool = USE_ACTION_FEATURE_IMMEDIATE_REVERSE
     use_action_feature_next_node_memory: bool = USE_ACTION_FEATURE_NEXT_NODE_MEMORY
@@ -60,6 +70,19 @@ class FeatureConfig:
     def __post_init__(self):
         object.__setattr__(self, 'action_feature_dim', get_action_feature_dim(self))
 
+    @property
+    def needs_progress(self):
+        return self.use_action_features and (
+            self.use_action_feature_frontier_progress or self.use_action_feature_redundancy
+        )
+
+    @property
+    def needs_branch_tree(self):
+        return self.use_action_features and self.use_directional_branch_features and (
+            self.use_action_feature_branch_utility or self.use_action_feature_branch_gain
+            or self.use_action_feature_branch_memory
+        )
+
 
 @dataclass
 class ObservationFeatures:
@@ -76,6 +99,12 @@ def get_active_action_feature_names(config):
         return ()
 
     feature_names = []
+    if config.use_action_feature_path_repetition:
+        feature_names.append(ACTION_FEATURE_PATH_REPETITION)
+    if config.use_action_feature_frontier_progress:
+        feature_names.append(ACTION_FEATURE_FRONTIER_PROGRESS)
+    if config.use_action_feature_redundancy:
+        feature_names.append(ACTION_FEATURE_REDUNDANCY)
     if config.use_action_feature_edge_dist:
         feature_names.append(ACTION_FEATURE_EDGE_DIST)
     if config.use_action_feature_immediate_reverse:
@@ -111,6 +140,9 @@ def get_action_feature_index(feature_name, config=None):
 
 
 _DEFAULT_ACTION_FEATURE_INDICES = get_action_feature_indices(FeatureConfig())
+PATH_REPETITION_FEATURE = _DEFAULT_ACTION_FEATURE_INDICES.get(ACTION_FEATURE_PATH_REPETITION)
+FRONTIER_PROGRESS_FEATURE = _DEFAULT_ACTION_FEATURE_INDICES.get(ACTION_FEATURE_FRONTIER_PROGRESS)
+REDUNDANCY_FEATURE = _DEFAULT_ACTION_FEATURE_INDICES.get(ACTION_FEATURE_REDUNDANCY)
 EDGE_DIST_FEATURE = _DEFAULT_ACTION_FEATURE_INDICES.get(ACTION_FEATURE_EDGE_DIST)
 IMMEDIATE_REVERSE_FEATURE = _DEFAULT_ACTION_FEATURE_INDICES.get(ACTION_FEATURE_IMMEDIATE_REVERSE)
 NEXT_NODE_MEMORY_FEATURE = _DEFAULT_ACTION_FEATURE_INDICES.get(ACTION_FEATURE_NEXT_NODE_MEMORY)
@@ -128,11 +160,14 @@ def build_node_and_action_features(env, robot_position, k_size, config=None):
     n_nodes = node_coords.shape[0]
     current_index = env.find_index_from_coords(robot_position)
 
-    distances, first_hops, reachable = env.graph_generator.get_shortest_path_tree(current_index)
-    normalized_distances = distances / config.graph_distance_normalizer
-    normalized_distances[~reachable] = env.graph_generator.UNREACHABLE_GRAPH_DISTANCE
-    graph_dist_to_current = normalized_distances.reshape(n_nodes, 1)
-    reachable_nodes = reachable.reshape(n_nodes, 1)
+    # Only the legacy node/branch features require the undirected single-source tree.
+    distances = first_hops = reachable = None
+    if config.use_graph_dist_to_current or config.use_utility_over_dist or config.needs_branch_tree:
+        distances, first_hops, reachable = env.graph_generator.get_shortest_path_tree(current_index)
+        normalized_distances = distances / config.graph_distance_normalizer
+        normalized_distances[~reachable] = env.graph_generator.UNREACHABLE_GRAPH_DISTANCE
+        graph_dist_to_current = normalized_distances.reshape(n_nodes, 1)
+        reachable_nodes = reachable.reshape(n_nodes, 1)
 
     route_memory = np.zeros((n_nodes, 1))
     if config.use_trajectory_memory:
@@ -174,7 +209,7 @@ def build_node_and_action_features(env, robot_position, k_size, config=None):
         current_index,
         k_size,
     )
-    edge_mask = build_edge_mask(env.graph, n_nodes)
+    edge_mask, adjacency = build_graph_inputs(env.graph, n_nodes, k_size, config.needs_progress)
     action_inputs = build_action_inputs(
         env=env,
         edge_inputs=edge_inputs,
@@ -185,6 +220,7 @@ def build_node_and_action_features(env, robot_position, k_size, config=None):
         reachable=reachable,
         route_memory=route_memory.reshape(n_nodes),
         config=config,
+        adjacency=adjacency,
     )
 
     return ObservationFeatures(
@@ -213,20 +249,31 @@ def build_padded_edge_inputs(graph, current_index, k_size):
     return padded_edges, edge_padding_mask
 
 
-def build_edge_mask(graph, n_nodes):
+def build_graph_inputs(graph, n_nodes, k_size, need_adjacency):
+    """Build the encoder mask and directed motion graph in one pass over observed edges."""
     graph_edges = get_graph_edges(graph)
     edge_mask = np.ones((n_nodes, n_nodes))
+    rows, cols, lengths = [], [], []
     for from_node, edges in graph_edges.items():
         from_index = int(from_node)
-        if from_index >= n_nodes:
+        if not 0 <= from_index < n_nodes:
             continue
 
-        for to_node in edges.keys():
+        # Slot zero is reserved for self, even if there is no explicit self-loop.
+        remaining = k_size - 1
+        for to_node, edge in edges.items():
             to_index = int(to_node)
-            if to_index < n_nodes:
-                edge_mask[from_index, to_index] = 0
+            if not 0 <= to_index < n_nodes:
+                continue
+            edge_mask[from_index, to_index] = 0
+            if need_adjacency and to_index != from_index and remaining > 0:
+                rows.append(from_index)
+                cols.append(to_index)
+                lengths.append(edge.length)
+                remaining -= 1
 
-    return edge_mask
+    adjacency = csr_matrix((lengths, (rows, cols)), shape=edge_mask.shape) if need_adjacency else None
+    return edge_mask, adjacency
 
 
 def build_action_inputs(
@@ -239,30 +286,50 @@ def build_action_inputs(
     reachable,
     route_memory,
     config,
+    adjacency,
 ):
     action_inputs = np.zeros((edge_inputs.shape[0], config.action_feature_dim))
     if not config.use_action_features or config.action_feature_dim == 0:
         return action_inputs
 
     feature_indices = get_action_feature_indices(config)
-    previous_index = find_previous_route_index(env, current_index)
-    node_utility_norm = np.asarray(env.node_utility) / 50
-    normalized_distances = distances / config.graph_distance_normalizer
+    valid = ((edge_padding_mask == 0) & (edge_inputs >= 0) &
+             (edge_inputs < len(env.node_coords)) & (edge_inputs != current_index))
+    slots = np.flatnonzero(valid)
+    neighbors = edge_inputs[slots]
+    if not len(neighbors):
+        return action_inputs
+
+    if config.use_action_feature_path_repetition or config.use_action_feature_redundancy:
+        repetition = path_repetition(env.graph_generator.route_node, env.node_coords[neighbors], env.robot_belief)
+        if config.use_action_feature_path_repetition:
+            action_inputs[slots, feature_indices[ACTION_FEATURE_PATH_REPETITION]] = repetition
+    if config.needs_progress:
+        progress, comparable = frontier_progress(adjacency, env.node_utility, current_index, neighbors)
+        if config.use_action_feature_frontier_progress:
+            action_inputs[slots, feature_indices[ACTION_FEATURE_FRONTIER_PROGRESS]] = progress
+    if config.use_action_feature_redundancy:
+        redundancy = np.where(comparable, repetition * (1 - progress), 0)
+        action_inputs[slots, feature_indices[ACTION_FEATURE_REDUNDANCY]] = redundancy
+
     edge_dist_idx = feature_indices.get(ACTION_FEATURE_EDGE_DIST)
     immediate_reverse_idx = feature_indices.get(ACTION_FEATURE_IMMEDIATE_REVERSE)
     next_node_memory_idx = feature_indices.get(ACTION_FEATURE_NEXT_NODE_MEMORY)
     branch_utility_idx = feature_indices.get(ACTION_FEATURE_BRANCH_UTILITY)
     branch_gain_idx = feature_indices.get(ACTION_FEATURE_BRANCH_GAIN)
     branch_memory_idx = feature_indices.get(ACTION_FEATURE_BRANCH_MEMORY)
-    need_branch_nodes = any(
-        index is not None
-        for index in (branch_utility_idx, branch_gain_idx, branch_memory_idx)
-    )
+    if immediate_reverse_idx is not None:
+        previous_index = find_previous_route_index(env, current_index)
+        action_inputs[slots, immediate_reverse_idx] = neighbors == previous_index
+    if next_node_memory_idx is not None:
+        action_inputs[slots, next_node_memory_idx] = route_memory[neighbors]
+    if config.needs_branch_tree:
+        node_utility_norm = np.asarray(env.node_utility) / 50
+        normalized_distances = distances / config.graph_distance_normalizer
 
-    for action_slot, next_index in enumerate(edge_inputs):
-        if edge_padding_mask[action_slot] == 1 or next_index == PADDING_NODE_INDEX:
-            continue
-
+    if edge_dist_idx is None and not config.needs_branch_tree:
+        return action_inputs
+    for action_slot, next_index in zip(slots, neighbors):
         if edge_dist_idx is not None:
             action_inputs[action_slot, edge_dist_idx] = get_edge_distance(
                 env,
@@ -271,13 +338,7 @@ def build_action_inputs(
                 config.graph_distance_normalizer,
             )
 
-        if immediate_reverse_idx is not None:
-            action_inputs[action_slot, immediate_reverse_idx] = int(next_index == previous_index)
-
-        if next_node_memory_idx is not None:
-            action_inputs[action_slot, next_node_memory_idx] = route_memory[next_index]
-
-        if config.use_directional_branch_features and need_branch_nodes:
+        if config.needs_branch_tree:
             branch_nodes = np.where((first_hops == next_index) & reachable)[0]
             branch_nodes = branch_nodes[branch_nodes != current_index]
             if branch_nodes.size == 0:

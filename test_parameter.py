@@ -1,7 +1,10 @@
+from glob import glob
+
 from parameter import (
     EMBEDDING_DIM,
     FOLDER_NAME,
     INPUT_DIM,
+    K_SIZE,
     ACTION_FEATURE_DIM,
     PADDING_NODE_INDEX,
     USE_ACTION_FEATURES,
@@ -9,8 +12,11 @@ from parameter import (
     USE_ACTION_FEATURE_BRANCH_MEMORY,
     USE_ACTION_FEATURE_BRANCH_UTILITY,
     USE_ACTION_FEATURE_EDGE_DIST,
+    USE_ACTION_FEATURE_FRONTIER_PROGRESS,
     USE_ACTION_FEATURE_IMMEDIATE_REVERSE,
     USE_ACTION_FEATURE_NEXT_NODE_MEMORY,
+    USE_ACTION_FEATURE_PATH_REPETITION,
+    USE_ACTION_FEATURE_REDUNDANCY,
     USE_DIRECTIONAL_BRANCH_FEATURES,
     USE_NODE_FEATURE_GRAPH_DIST_TO_CURRENT,
     USE_NODE_FEATURE_UTILITY_OVER_DIST,
@@ -18,13 +24,11 @@ from parameter import (
     USE_NODE_FEATURE_TRAJECTORY_MEMORY,
 )
 
-K_SIZE = 20  # the number of neighbors
-
 USE_GPU = False  # do you want to use GPUS?
 NUM_GPU = 0  # the number of GPUs
 NUM_META_AGENT = 16  # the number of processes
-# Set this to a run trained with the active node/action feature configuration.
-model_path = f'model/{FOLDER_NAME}/run_20260618_225029__elapsed_25h12m57s'
+# Follow the latest run of this configuration across the driver's elapsed-time rename.
+model_path = max(glob(f'model/{FOLDER_NAME}/run_*__elapsed_*'), default=f'model/{FOLDER_NAME}')
 
 TEST_SET_NAME = 'test'  # choose from 'complex', 'medium', 'easy', and 'test'
 gifs_path = f'gifs/test'

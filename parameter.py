@@ -1,3 +1,6 @@
+import os
+
+
 REPLAY_SIZE = 10000
 MINIMUM_BUFFER_SIZE = 2000
 BATCH_SIZE = 128
@@ -16,8 +19,16 @@ INPUT_DIM = (
     + int(USE_NODE_FEATURE_VISIT_COUNT)
     + int(USE_NODE_FEATURE_TRAJECTORY_MEMORY)
 )
-USE_ACTION_FEATURES = False  # 是否启用动作级 DTM 特征
-# 调整下面六个参数以启用或禁用相应的动作特征，ACTION_FEATURE_DIM 会自动计算
+USE_ACTION_FEATURES = True
+# Frontier-Aware Episodic Visitation Counting，输入顺序为 [R, P, B]
+USE_ACTION_FEATURE_PATH_REPETITION = True
+USE_ACTION_FEATURE_FRONTIER_PROGRESS = True
+USE_ACTION_FEATURE_REDUNDANCY = True
+TRAJECTORY_SAMPLING_INTERVAL = 4  # pixels
+TRAJECTORY_MATCH_RADIUS = 24  # pixels
+TRAJECTORY_ANGLE_THRESHOLD = 30  # degrees
+
+# 可选 DTM 动作特征
 USE_ACTION_FEATURE_EDGE_DIST = False  # edge_dist_norm_j
 USE_ACTION_FEATURE_IMMEDIATE_REVERSE = False  # is_immediate_reverse_j
 USE_ACTION_FEATURE_NEXT_NODE_MEMORY = False  # next_node_memory_j
@@ -29,7 +40,10 @@ USE_ACTION_FEATURE_BRANCH_MEMORY = False  # branch_memory_j
 USE_TRAJECTORY_MEMORY = True  # 是否计算 max-decay 轨迹记忆场
 USE_DIRECTIONAL_BRANCH_FEATURES = False  # 是否允许计算 first-hop 方向分支动作特征
 ACTION_FEATURE_DIM = int(USE_ACTION_FEATURES) * (
-    int(USE_ACTION_FEATURE_EDGE_DIST)
+    int(USE_ACTION_FEATURE_PATH_REPETITION)
+    + int(USE_ACTION_FEATURE_FRONTIER_PROGRESS)
+    + int(USE_ACTION_FEATURE_REDUNDANCY)
+    + int(USE_ACTION_FEATURE_EDGE_DIST)
     + int(USE_ACTION_FEATURE_IMMEDIATE_REVERSE)
     + int(USE_ACTION_FEATURE_NEXT_NODE_MEMORY)
     + int(USE_DIRECTIONAL_BRANCH_FEATURES and USE_ACTION_FEATURE_BRANCH_UTILITY)
@@ -59,7 +73,7 @@ LR = 1e-5
 GAMMA = 1
 DECAY_STEP = 256  # not use
 SUMMARY_WINDOW = 32
-FOLDER_NAME = 'node_memory_only2'  # the name of the folder to save models and logs, should be set according to the active node feature configuration
+FOLDER_NAME = 'frontier_aware_visitation'
 model_path = f'model/{FOLDER_NAME}'
 train_path = f'train/{FOLDER_NAME}'
 gifs_path = f'gifs/{FOLDER_NAME}'
@@ -71,7 +85,12 @@ ARCHIVE_CHECKPOINT_FREQUENT_START_EPISODE = 16000
 ARCHIVE_CHECKPOINT_FREQUENT_GAP = 160
 # 总共训练17600轮，从12000episode开始，每800轮存档一次，16000轮后每320轮存档一次，最终在17600轮结束时存档一次
 TOTAL_TRAIN_EPISODE = 17600
-USE_WANDB = True  # do you want to log training metrics to Weights & Biases
+USE_SWANLAB = True
+SWANLAB_PROJECT = 'ARiADNE'
+SWANLAB_MODE = os.environ.get('SWANLAB_MODE', 'online')
+SWANLAB_PYTHON = '~/venvs/swanlab/bin/python'
+
+USE_WANDB = False
 WANDB_PROJECT = 'ARiADNE'
 WANDB_ENTITY = None
-WANDB_MODE = 'online'  # use 'offline' when training without network access
+WANDB_MODE = os.environ.get('WANDB_MODE', 'online')  # allow offline logging per training process

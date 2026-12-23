@@ -1,3 +1,5 @@
+import argparse
+import json
 import ray
 import numpy as np
 import os
@@ -57,9 +59,11 @@ def finalize_test_gifs_dir(test_run_dir, test_start_time):
     return target_dir
 
 
-def run_test():
+def run_test(checkpoint_path=None, result_json=None):
     if not os.path.exists(trajectory_path):
         os.makedirs(trajectory_path)
+
+    checkpoint_path = checkpoint_path or f'{model_path}/checkpoint_episode_16800.pth'
 
     test_start_time = datetime.now()
     test_gifs_path = None
@@ -71,9 +75,9 @@ def run_test():
     global_network = PolicyNet(INPUT_DIM, EMBEDDING_DIM, ACTION_FEATURE_DIM).to(device)
 
     if device == 'cuda':
-        checkpoint = torch.load(f'{model_path}/checkpoint_episode_16800.pth')
+        checkpoint = torch.load(checkpoint_path)
     else:
-        checkpoint = torch.load(f'{model_path}/checkpoint_episode_16800.pth', map_location = torch.device('cpu'))
+        checkpoint = torch.load(checkpoint_path, map_location = torch.device('cpu'))
 
     global_network.load_state_dict(checkpoint['policy_model'])
 
@@ -83,6 +87,7 @@ def run_test():
 
     dist_history = []
     metric_history = {name: [] for name in BACKTRACK_METRIC_NAMES}
+    episode_history = []
 
     job_list = []
     for i, meta_agent in enumerate(meta_agents):
@@ -97,8 +102,17 @@ def run_test():
             for job in done_jobs:
                 metrics, info = job
                 dist_history.append(metrics['travel_dist'])
+                episode_row = {
+                    'episode': int(info['episode_number']),
+                    'travel_dist': float(metrics['travel_dist']),
+                    'success_rate': float(metrics.get('success_rate', 0)),
+                    'explored_rate': float(metrics.get('explored_rate', 0)),
+                }
                 for name in BACKTRACK_METRIC_NAMES:
-                    metric_history[name].append(metrics.get(name, 0))
+                    value = float(metrics.get(name, 0))
+                    metric_history[name].append(value)
+                    episode_row[name] = value
+                episode_history.append(episode_row)
             if curr_test < NUM_TEST:
                 job_list.append(meta_agents[info['id']].job.remote(weights, curr_test))
                 curr_test += 1
@@ -108,6 +122,41 @@ def run_test():
         print('|#Length std:', np.array(dist_history).std())
         for name, values in metric_history.items():
             print(f'|#{name}: mean {np.array(values).mean():.6g} std {np.array(values).std():.6g}')
+
+        if result_json:
+            success_values = [row['success_rate'] for row in episode_history]
+            explored_values = [row['explored_rate'] for row in episode_history]
+            summary = {
+                'travel_dist': {
+                    'mean': float(np.array(dist_history).mean()),
+                    'std': float(np.array(dist_history).std()),
+                },
+                'success_rate': {
+                    'mean': float(np.array(success_values).mean()),
+                    'std': float(np.array(success_values).std()),
+                },
+                'explored_rate': {
+                    'mean': float(np.array(explored_values).mean()),
+                    'std': float(np.array(explored_values).std()),
+                },
+            }
+            for name, values in metric_history.items():
+                summary[name] = {
+                    'mean': float(np.array(values).mean()),
+                    'std': float(np.array(values).std()),
+                }
+            result = {
+                'test_set': TEST_SET_NAME,
+                'checkpoint': checkpoint_path,
+                'checkpoint_episode': int(checkpoint.get('episode', -1)),
+                'num_test': len(dist_history),
+                'summary': summary,
+                'episodes': sorted(episode_history, key=lambda row: row['episode']),
+            }
+            os.makedirs(os.path.dirname(os.path.abspath(result_json)), exist_ok=True)
+            with open(result_json, 'w') as result_file:
+                json.dump(result, result_file, indent=2)
+            print(f'|#Result JSON: {result_json}')
 
     except KeyboardInterrupt:
         print("CTRL_C pressed. Killing remote workers")
@@ -157,6 +206,26 @@ class Runner(object):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Evaluate checkpoints on the configured test set.')
+    parser.add_argument(
+        '--checkpoint',
+        default=None,
+        help='Checkpoint .pth path. Defaults to checkpoint_episode_16800.pth in the latest run directory.',
+    )
+    parser.add_argument(
+        '--output-json',
+        default=None,
+        help='Path for writing aggregate and per-episode test metrics.',
+    )
+    parser.add_argument(
+        '--no-gifs',
+        action='store_true',
+        help='Disable GIF rendering for batch evaluation.',
+    )
+    args = parser.parse_args()
+    if args.no_gifs:
+        SAVE_GIFS = False
+
     ray.init()
     for i in range(NUM_RUN):
-        run_test()
+        run_test(args.checkpoint, args.output_json)

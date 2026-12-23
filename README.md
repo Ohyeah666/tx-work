@@ -12,13 +12,39 @@
 * `scipy == 1.9.3`
 * `matplotlib == 3.6.2`
 * `tensorboard == 2.11.0`
-* `wandb`
+* `wandb` (optional)
+* `swanlab == 0.10.7` in a separate environment at `~/venvs/swanlab` (optional)
 
 
 #### Training
 1. Set training parameters in `parameter.py`.
-2. Set `USE_WANDB`, `WANDB_PROJECT`, `WANDB_ENTITY`, and `WANDB_MODE` in `parameter.py` if you want to log training metrics to Weights & Biases.
-3. Run `python driver.py`
+2. Run `python driver.py` from the training environment in the container.
+
+#### Experiment logging
+TensorBoard always writes to `train/{FOLDER_NAME}`. In `parameter.py`, `USE_SWANLAB`
+defaults to `True` and `USE_WANDB` defaults to `False`. The switches are independent.
+Set `SWANLAB_PROJECT`, `SWANLAB_MODE` (`online` or `offline`) and `SWANLAB_PYTHON`
+there. Use `SWANLAB_MODE=offline python driver.py` to log locally for a single run.
+Online mode uses the container user's existing SwanLab login or
+`SWANLAB_API_KEY` environment variable. Keep credentials out of the source code.
+
+The default configuration records the same 15 scalars in TensorBoard and SwanLab,
+including the three `Visitation/` metrics computed from executed actions.
+
+Run `python tests/test_swanlab.py` for an offline check with temporary data.
+Add `--online` to create one cloud experiment with simulated steps 32, 64 and 96.
+Neither command starts training.
+
+Each enabled run saves `metrics.jsonl`, `config.json` and `logger.log` under
+`train/{FOLDER_NAME}/swanlab/{run_name}/`. If upload fails, wait for training to
+end and replace the quoted path below with the actual run directory.
+
+```bash
+~/venvs/swanlab/bin/python -I swanlab_logger.py 'train/{FOLDER_NAME}/swanlab/{run_name}' --replay --mode online
+```
+
+Each replay sends all complete records to a new experiment named with the
+`_replay` suffix. The original files and any partially uploaded run remain intact.
 
 #### Evaluation
 1. Set parameters in `test_parameter.py`.

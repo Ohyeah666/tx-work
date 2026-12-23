@@ -1,30 +1,23 @@
+import json
+import math
+import os
+import random
+import subprocess
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+import ray
 import torch
 import torch.optim as optim
 import torch.nn as nn
 from torch.utils.tensorboard import SummaryWriter
-import ray
-import os
-import numpy as np
-import random
-from datetime import datetime
-
-try:
-    import wandb
-except ImportError:
-    wandb = None
 
 from model import PolicyNet, QNet
+from node_features import FRONTIER_PROGRESS_FEATURE, PATH_REPETITION_FEATURE, REDUNDANCY_FEATURE
 from runner import RLRunner
 from parameter import *
-
-ray.init()
-print("Welcome to RL autonomous exploration!")
-
-writer = SummaryWriter(train_path)
-if not os.path.exists(model_path):
-    os.makedirs(model_path)
-if not os.path.exists(gifs_path):
-    os.makedirs(gifs_path)
 
 TENSORBOARD_METRIC_TAGS = [
     'Perf/Reward',
@@ -41,38 +34,142 @@ TENSORBOARD_METRIC_TAGS = [
     'Perf/Explored Rate',
 ]
 
+VISITATION_METRICS = {
+    'Visitation/Selected_Path_Repetition': PATH_REPETITION_FEATURE,
+    'Visitation/Selected_Frontier_Progress': FRONTIER_PROGRESS_FEATURE,
+    'Visitation/Selected_Redundancy': REDUNDANCY_FEATURE,
+}
 
-def init_wandb(run_name):
-    if not USE_WANDB:
-        return None
 
-    if wandb is None:
-        print("wandb is not installed. Install it with `pip install wandb` to enable wandb logging.")
-        return None
-
+def training_config():
+    # 只收集训练参数，字符串使用白名单，避免将认证信息写入实验。
+    public_strings = {'FOLDER_NAME', 'WANDB_PROJECT', 'WANDB_ENTITY',
+                      'WANDB_MODE', 'SWANLAB_PROJECT', 'SWANLAB_MODE'}
     config = {
         name: value
         for name, value in globals().items()
-        if name.isupper() and isinstance(value, (int, float, str, bool, type(None)))
+        if name in public_strings or (
+            name.isupper() and isinstance(value, (int, float, bool))
+            and not any(key in name for key in ('KEY', 'SECRET', 'TOKEN', 'PASS', 'CREDENTIAL'))
+        )
     }
     config.update({
         'model_path': model_path,
         'train_path': train_path,
         'gifs_path': gifs_path,
     })
+    return config
+
+
+def init_wandb(run_name):
+    if not USE_WANDB:
+        return None
+
+    try:
+        import wandb
+    except ImportError:
+        print("wandb is not installed. Install it with `pip install wandb` to enable wandb logging.")
+        return None
 
     return wandb.init(
         project=WANDB_PROJECT,
         entity=WANDB_ENTITY,
         name=run_name,
         mode=WANDB_MODE,
-        config=config,
+        config=training_config(),
         dir=train_path,
         sync_tensorboard=False,
     )
 
 
-def writeToTensorBoard(writer, tensorboardData, curr_episode, wandb_run=None):
+class SwanLabLogger:
+    def __init__(self, run_name):
+        root = Path(train_path).absolute() / 'swanlab'
+        self.directory = root / run_name
+        try:
+            self.directory.mkdir(parents=True)
+        except FileExistsError:
+            # 同一秒启动多个实验时也不能复用旧文件。
+            self.directory = Path(tempfile.mkdtemp(prefix=run_name + '_', dir=root))
+        self.metrics_path = self.directory / 'metrics.jsonl'
+        self.metrics_path.touch(exist_ok=False)
+        self.process = None
+        self.status_shown = False
+        try:
+            config = dict(project=SWANLAB_PROJECT, experiment_name=run_name,
+                          mode=SWANLAB_MODE, config=training_config())
+            (self.directory / 'config.json').write_text(
+                json.dumps(config, ensure_ascii=False, allow_nan=False, indent=2), encoding='utf-8')
+            # venv 的 python 可能是指向训练解释器的软链接，不能用 resolve()。
+            python = Path(SWANLAB_PYTHON).expanduser().absolute()
+            script = Path(__file__).resolve().with_name('swanlab_logger.py')
+            env = os.environ.copy()
+            for key in ('PYTHONPATH', 'PYTHONHOME', 'VIRTUAL_ENV', 'CONDA_PREFIX', 'CONDA_DEFAULT_ENV'):
+                env.pop(key, None)
+            env['PATH'] = str(python.parent) + os.pathsep + env.get('PATH', '')
+            with (self.directory / 'logger.log').open('a', encoding='utf-8') as output:
+                self.process = subprocess.Popen(
+                    [str(python), '-I', '-u', str(script), str(self.directory), '--parent', str(os.getpid())],
+                    env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+            print(f"[SwanLab] 已启动日志进程 {self.process.pid}，目录 {self.directory}")
+        except Exception as exc:
+            print(f"[SwanLab] 启动失败，继续保存 {self.metrics_path}：{exc}")
+
+    def check_status(self):
+        if self.process is None:
+            return
+        status = self.directory / 'status.txt'
+        if not self.status_shown and status.exists():
+            print(f"[SwanLab] {status.read_text(encoding='utf-8')}")
+            self.status_shown = True
+        code = self.process.poll()
+        if code is not None:
+            if code or not (self.directory / 'done').exists():
+                print(f"[SwanLab] 日志进程退出 ({code})，请检查 {self.directory / 'logger.log'}")
+            self.process = None
+
+    def log(self, metrics, step):
+        # 即使子进程已退出，也保留完整的本地记录用于重放。
+        try:
+            line = json.dumps(dict(step=int(step), metrics=metrics), allow_nan=False)
+            with self.metrics_path.open('a', encoding='utf-8') as output:
+                output.write(line + '\n')
+                output.flush()
+            self.check_status()
+        except Exception as exc:
+            print(f"[SwanLab] 本地日志异常 (step={step})：{exc}")
+
+    def finish(self, timeout=20):
+        try:
+            (self.directory / 'done').touch()
+            if self.process is not None:
+                try:
+                    self.process.wait(timeout=timeout)
+                except subprocess.TimeoutExpired:
+                    print(f"[SwanLab] 退出超时，保留 {self.metrics_path}")
+                    self.process.terminate()
+                    try:
+                        self.process.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        self.process.kill()
+                        self.process.wait(timeout=2)
+                self.check_status()
+        except Exception as exc:
+            print(f"[SwanLab] 结束日志进程时出错：{exc}")
+
+
+def init_swanlab(run_name):
+    if USE_SWANLAB:
+        try:
+            return SwanLabLogger(run_name)
+        except Exception as exc:
+            print(f"[SwanLab] 无法建立本地记录，训练继续：{exc}")
+    return None
+
+
+def writeToTensorBoard(writer, tensorboardData, curr_episode, wandb_run=None, selected_mean=None, swanlab_run=None):
     # each row in tensorboardData represents an episode
     # each column is a specific metric
 
@@ -80,10 +177,20 @@ def writeToTensorBoard(writer, tensorboardData, curr_episode, wandb_run=None):
     tensorboardData = list(np.nanmean(tensorboardData, axis=0))
     metric_values = [float(value) for value in tensorboardData]
     metrics = dict(zip(TENSORBOARD_METRIC_TAGS, metric_values))
+    if selected_mean is not None:
+        for tag, index in VISITATION_METRICS.items():
+            if index is not None:
+                metrics[tag] = float(selected_mean[index])
+
+    metrics = {tag: value for tag, value in metrics.items() if math.isfinite(value)}
+    if not metrics:
+        return
 
     for tag, value in metrics.items():
         writer.add_scalar(tag=tag, scalar_value=value, global_step=curr_episode)
 
+    if swanlab_run is not None:
+        swanlab_run.log(metrics, step=curr_episode)
     if wandb_run is not None:
         wandb_run.log(metrics, step=curr_episode)
 
@@ -135,6 +242,12 @@ def is_archive_checkpoint_due(curr_episode):
 
 
 def main():
+    ray.init()
+    print("Welcome to RL autonomous exploration!")
+    writer = SummaryWriter(train_path)
+    os.makedirs(model_path, exist_ok=True)
+    os.makedirs(gifs_path, exist_ok=True)
+
     # use GPU/CPU for driver/worker
     device = torch.device('cuda') if USE_GPU_GLOBAL else torch.device('cpu')
     local_device = torch.device('cuda') if USE_GPU else torch.device('cpu')
@@ -271,6 +384,8 @@ def main():
     # initialize metric collector
     metric_name = ['travel_dist', 'success_rate', 'explored_rate']
     training_data = []
+    selected_sum = np.zeros(ACTION_FEATURE_DIM)
+    selected_count = 0
     perf_metrics = {}
     for n in metric_name:
         perf_metrics[n] = []
@@ -281,7 +396,9 @@ def main():
         experience_buffer.append([])
     
     # collect data from worker and do training
+    swanlab_run = None
     try:
+        swanlab_run = init_swanlab(run_name)
         while job_list:
             # wait for any job to be completed
             done_id, job_list = ray.wait(job_list)
@@ -297,6 +414,9 @@ def main():
                     experience_buffer[i] += job_results[i]
                 for n in metric_name:
                     perf_metrics[n].append(metrics[n])
+                # Weight episodes by their executed steps, independent of replay sampling.
+                selected_sum += metrics['selected_action_sum']
+                selected_count += metrics['selected_action_count']
 
             # launch new task
             if curr_episode < TOTAL_TRAIN_EPISODE:
@@ -413,7 +533,11 @@ def main():
                 elapsed_time = datetime.now() - training_start_time
                 elapsed_str = str(elapsed_time).split('.')[0]
                 print(f"[Episode {curr_episode}] Elapsed training time: {elapsed_str}")
-                writeToTensorBoard(writer, training_data, curr_episode, wandb_run)
+                selected_mean = selected_sum / selected_count if selected_count else None
+                writeToTensorBoard(writer, training_data, curr_episode, wandb_run=wandb_run,
+                                   selected_mean=selected_mean, swanlab_run=swanlab_run)
+                selected_sum.fill(0)
+                selected_count = 0
                 training_data = []
                 perf_metrics = {}
                 for n in metric_name:
@@ -464,11 +588,16 @@ def main():
         for a in meta_agents:
             ray.kill(a)
     finally:
-        if os.path.exists(model_run_dir):
-            final_model_run_dir = finalize_model_run_dir(model_run_dir, training_start_time)
-            print(f"Final checkpoint directory: {final_model_run_dir}")
-        if wandb_run is not None:
-            wandb_run.finish()
+        try:
+            if os.path.exists(model_run_dir):
+                final_model_run_dir = finalize_model_run_dir(model_run_dir, training_start_time)
+                print(f"Final checkpoint directory: {final_model_run_dir}")
+        finally:
+            if swanlab_run is not None:
+                swanlab_run.finish()
+            writer.close()
+            if wandb_run is not None:
+                wandb_run.finish()
 
 
 if __name__ == "__main__":

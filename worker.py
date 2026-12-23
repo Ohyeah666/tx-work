@@ -121,6 +121,8 @@ class Worker:
 
     def run_episode(self, curr_episode):
         done = False
+        selected_sum = torch.zeros(ACTION_FEATURE_DIM, dtype=torch.float64, device=self.device)
+        selected_count = 0
 
         observations = self.get_observations()
         for i in range(128):
@@ -129,6 +131,11 @@ class Worker:
 
             self.save_action(action_index)
             reward, done, self.robot_position, self.travel_dist = self.env.step(self.robot_position, next_position, self.travel_dist)
+            # Use the pre-step snapshot only once, after the action has actually executed.
+            slot = action_index.item()
+            if slot != 0 and not observations[5][0, 0, slot]:
+                selected_sum += observations[2][0, slot]
+                selected_count += 1
             self.save_reward_done(reward, done)
  
             observations = self.get_observations()
@@ -147,6 +154,8 @@ class Worker:
         self.perf_metrics['travel_dist'] = self.travel_dist
         self.perf_metrics['explored_rate'] = self.env.explored_rate
         self.perf_metrics['success_rate'] = done
+        self.perf_metrics['selected_action_sum'] = selected_sum.cpu().numpy()
+        self.perf_metrics['selected_action_count'] = selected_count
 
         # save gif
         if self.save_image:
